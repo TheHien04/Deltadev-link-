@@ -186,21 +186,21 @@ select {
    VALIDATION STATES
    ======================================== */
 
-input:invalid:not(:placeholder-shown),
-select:invalid:not(:placeholder-shown),
-textarea:invalid:not(:placeholder-shown) {
+input:user-invalid:not(:placeholder-shown),
+select:user-invalid:not(:placeholder-shown),
+textarea:user-invalid:not(:placeholder-shown) {
     border-color: var(--color-danger);
 }
 
-input:invalid:not(:placeholder-shown):focus,
-select:invalid:not(:placeholder-shown):focus,
-textarea:invalid:not(:placeholder-shown):focus {
+input:user-invalid:not(:placeholder-shown):focus,
+select:user-invalid:not(:placeholder-shown):focus,
+textarea:user-invalid:not(:placeholder-shown):focus {
     box-shadow: 0 0 0 3px rgba(231, 76, 60, 0.1);
 }
 
-input:valid:not(:placeholder-shown),
-select:valid:not(:placeholder-shown),
-textarea:valid:not(:placeholder-shown) {
+input:user-valid:not(:placeholder-shown),
+select:user-valid:not(:placeholder-shown),
+textarea:user-valid:not(:placeholder-shown) {
     border-color: var(--color-success);
 }
 

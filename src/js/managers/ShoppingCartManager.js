@@ -120,7 +120,7 @@ export class ShoppingCartManager {
         cartPanel.inert = true;
         cartPanel.innerHTML = `
             <div class="bg-primary text-white p-6 flex justify-between items-center">
-                <h3 id="cartTitle" class="text-xl font-bold" data-en="Shopping Cart" data-vi="Giỏ hàng">Shopping Cart</h3>
+                <h3 id="cartTitle" class="text-xl font-bold text-white" data-en="Shopping Cart" data-vi="Giỏ hàng">Shopping Cart</h3>
                 <button type="button" id="closeCart" class="text-white hover:text-gray-200 transition" aria-label="Close cart">
                     <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>

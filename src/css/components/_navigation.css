@@ -326,6 +326,10 @@
     line-height: 1;
 }
 
+.nav-badge.hidden {
+    display: none;
+}
+
 .service-notice {
     display: flex;
     align-items: center;

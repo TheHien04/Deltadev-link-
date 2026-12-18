@@ -1,34 +1,42 @@
 # DeltaDev Link
 
-Bilingual storefront and order operations for a Vietnamese food shop in the Mekong Delta. The storefront supports product discovery, cart checkout requests, order tracking and shop-managed order review.
+**A bilingual storefront for Mekong Delta Vietnamese sausage.** Customers can browse the catalogue, build a cart and send an order request. The shop confirms stock, delivery and payment details before accepting each order.
 
-> **Release:** 3.6.1 · **Runtime:** Node.js 20+ · **License:** MIT
+> **Version 3.6.1** · **Node.js 20+** · **MIT License**
 
-## Product preview
+## Screenshots
 
-Screenshots are captured from the local application and kept in [`docs/screenshots/`](docs/screenshots/).
+The screenshots below were captured from the English storefront running locally. The browser session kept analytics disabled and used essential storage only.
 
-![Desktop storefront](docs/screenshots/storefront-desktop.png)
+<p align="center">
+  <img src="docs/screenshots/storefront-en.png" alt="DeltaDev Link English storefront and Mekong buffalo mascot" width="820">
+</p>
 
-![Product catalogue](docs/screenshots/catalog-desktop.png)
+<p align="center">
+  <img src="docs/screenshots/discovery-en.png" alt="English product discovery with category chips, search, sorting, price range and currency controls" width="820">
+</p>
 
-![Cart and checkout](docs/screenshots/cart-checkout.png)
+<p align="center">
+  <img src="docs/screenshots/catalog-en.png" alt="English product catalogue with prices and add-to-cart controls" width="820">
+  <img src="docs/screenshots/checkout-en.png" alt="English cart drawer with delivery details, payment preference and privacy consent" width="820">
+</p>
 
-## Capabilities
+## What it includes
 
-- Vietnamese and English storefront, product catalogue, search, category filters, cart and checkout request form.
-- Server-backed order requests with server-side product and price validation, private tracking links and an operator order dashboard, when the database environment is configured.
-- Shop-entered inventory, delivery fee, order status, tracking number and payment status.
-- Currency display and local browser preferences; core catalogue content remains available without optional analytics.
-- Responsive static pages, installable web app metadata, service worker, privacy notice and terms.
+- English and Vietnamese storefront with product search, categories, sorting and price filters.
+- Cart, wishlist, product details, order request form and private order tracking.
+- VND pricing with indicative USD/EUR display rates. Orders are recorded and settled in VND.
+- Shop operations for stock, order status, delivery fee, tracking number and manual payment status, when Supabase is configured.
+- PWA metadata, service worker, privacy notice and terms of service.
+- Optional analytics remain disabled until the visitor opts in and a valid analytics ID is configured.
 
-### Payment and delivery status
+## Order, delivery and payment model
 
-Customers may select COD, bank transfer, MoMo, ZaloPay or VNPay as their preferred payment method. The site **does not initiate a payment, collect card data, or receive automatic payment callbacks**. The shop confirms the order and total, shares payment instructions, then records a verified payment status in the operations dashboard.
+This is a shop storefront, not an automated delivery marketplace. Delivery coverage, fee and timing are confirmed with the customer on Zalo. The shop confirms product availability and the final amount before accepting an order.
 
-Delivery availability and fee are confirmed with the customer through Zalo for each order. The shop enters the agreed fee before confirming the order. Tracking shows shop-entered order events and any carrier number; live GPS and courier integrations are not included.
+The order form lists COD, bank transfer, MoMo, ZaloPay and VNPay as **preferred payment methods**. The shop shares instructions after confirming the request. This site does not collect payments, initiate gateway transactions or receive payment callbacks; staff verify and record payment status manually. It also does not provide live courier or GPS tracking.
 
-## Quick start
+## Run locally
 
 Requirements: Node.js 20 or newer and npm.
 
@@ -40,9 +48,9 @@ npm run build:css
 npm start
 ```
 
-Open <http://localhost:8000>. The development server serves the storefront and local API adapter. Without server credentials, the storefront still loads, while database-dependent order operations report that the API is unavailable and offer the configured shop contact path.
+Open <http://localhost:8000>. The storefront can be previewed without Supabase credentials. Database-backed order handling and shop operations remain unavailable until the server environment is configured.
 
-For CSS utility changes, rebuild and commit the generated stylesheet:
+After changing Tailwind classes or theme settings, regenerate the tracked stylesheet:
 
 ```sh
 npm run build:css
@@ -50,81 +58,71 @@ npm run build:css
 
 ## Configure order operations
 
-The public storefront can be previewed without a database. To accept and manage saved order requests, configure a Supabase project and the host environment first.
-
-1. Create a Supabase project and run [`database/schema.sql`](database/schema.sql). For an existing database, apply each applicable migration in [`database/migrations/`](database/migrations/) in date order.
-2. Add these **server-only** environment values in the hosting provider:
+1. Create a Supabase project and apply [`database/schema.sql`](database/schema.sql). For an existing database, review and apply the migrations in [`database/migrations/`](database/migrations/) in date order.
+2. Set the following values in the host’s **server-only** environment. [`.env.example`](.env.example) contains placeholders for local setup.
 
    | Variable | Purpose |
    | --- | --- |
    | `SUPABASE_URL` | Supabase project URL |
-   | `SUPABASE_SECRET_KEY` | Server-side database access key |
+   | `SUPABASE_SECRET_KEY` | Server-only database access |
    | `ADMIN_PASSWORD` | Unique operator password, at least 16 characters |
    | `ADMIN_SESSION_SECRET` | Random signing secret, at least 32 characters |
-   | `SITE_ORIGIN` | Canonical HTTPS storefront origin |
+   | `SITE_ORIGIN` | Canonical storefront origin |
 
-   The placeholder template is [`.env.example`](.env.example). Keep real values in a local ignored `.env` file or the host's secret manager. Never expose them in browser variables, commits, screenshots or chat.
-3. Deploy through the Vercel adapter in [`api/`](api/) or the Netlify adapter in [`netlify/functions/`](netlify/functions/). Configure the environment values for the server runtime, not as public build variables.
-4. Sign in at `/admin.html`, enter verified stock counts, and process a controlled order. Keep customer ordering closed until the production database, host security headers, operator access and fulfilment steps have been checked.
+3. Deploy using one host adapter: [`api/`](api/) for Vercel or [`netlify/functions/`](netlify/functions/) for Netlify. Keep secrets in the server runtime, never in public build variables.
+4. Sign in at `/admin.html`, enter verified stock counts and review the fulfilment process before accepting live orders.
 
-An unconfigured or unverified database is not an order-processing setup. Stock starts unknown; enter real quantities before confirming orders. Customer payment choices are preferences only until the shop confirms and manually verifies payment.
+Unknown stock must stay unconfirmed until the shop enters real quantities. Merchant credentials for online payment collection have not been configured.
 
-## Development and quality commands
+## Development commands
 
 ```sh
-npm run dev          # same local API and storefront server as npm start
-npm run build:css    # compile Tailwind utilities into the tracked stylesheet
-npm run lint         # lint JavaScript source, API adapters and configuration
-npm test             # run the Node.js test suite
-npm run format:check # check the project formatter on covered source files
+npm run dev          # Local storefront and API server
+npm run build:css    # Compile Tailwind utilities
+npm run lint         # Lint JavaScript source and adapters
+npm test             # Run the Node.js test suite
+npm run format:check # Check formatting
 ```
 
-The repository's GitHub Actions workflow installs locked dependencies, runs lint and tests, rebuilds CSS and checks that the generated stylesheet is current. Local browser preview and screenshots do not substitute for a production database test or a payment-provider certification.
+GitHub Actions runs the lint, unit-test and CSS-build checks on pushes and pull requests. Browser preview does not replace a production database, fulfilment or payment-provider review.
 
-## Repository layout
+## Project structure
 
 ```text
 .
-├── index.html, admin.html, track-order.html   # Storefront and operations pages
-├── privacy-policy.html, terms-of-service.html # Customer-facing policies
-├── api/                                        # Vercel adapter
-├── netlify/functions/                          # Netlify adapter
+├── index.html                  # Storefront
+├── admin.html                  # Shop operations
+├── track-order.html            # Private order tracking
+├── privacy-policy.html
+├── terms-of-service.html
+├── api/                         # Vercel adapter
+├── netlify/functions/           # Netlify adapter
 ├── server/
-│   ├── api/                                     # Shared API, database and session logic
-│   └── dev-server.js                            # Local static and API server
+│   ├── api/                     # Shared validation, sessions and database logic
+│   └── dev-server.js            # Local static and API server
 ├── database/
-│   ├── schema.sql                               # Canonical schema and database functions
-│   └── migrations/                              # Ordered upgrades for existing projects
+│   ├── schema.sql
+│   └── migrations/              # Supabase schema upgrades
 ├── src/
-│   ├── assets/images/                           # Product and brand artwork
-│   ├── css/                                     # Base, component, layout and utility styles
-│   └── js/
-│       ├── components/                          # Shared form and order UI
-│       ├── config/                              # Runtime and storefront configuration
-│       ├── managers/                            # Page and interaction controllers
-│       ├── services/                            # API, payments labels and currency services
-│       ├── state/                               # Browser application state
-│       └── utils/                               # Formatting, logging and security helpers
-├── docs/                                        # Design reference and reviewed screenshots
-├── tests/                                       # Node.js tests
-└── .github/                                     # CI quality workflow and Dependabot updates
+│   ├── assets/images/           # Brand and product artwork
+│   ├── css/                     # Base, component and layout styles
+│   └── js/                      # Components, managers, services, state and utilities
+├── docs/screenshots/            # English product screenshots
+├── tests/                       # Node.js unit tests
+├── .github/                     # CI and Dependabot configuration
+└── service-worker.js
 ```
 
-Root-level HTML pages and host adapters are intentional: the current static hosting configuration routes those paths directly. Storefront code and styles live under `src/`; generated Tailwind output is checked in so deployments serve a same-origin stylesheet.
+The root HTML files and host adapters are intentional entry points for the static hosting providers. The storefront uses native JavaScript modules; the generated Tailwind stylesheet is committed so production pages load it from the same origin.
 
 ## Security and privacy
 
-- Keep the Supabase secret key, admin password and session signing secret on the server. `.env` is ignored; only placeholder values belong in `.env.example`.
-- The order API checks order details on the server. Browser-submitted totals are display-only. Admin access uses server-side authentication and an HttpOnly session cookie; database-backed operations require the configured Supabase project.
-- Tracking tokens are private links. Do not publish or forward them beyond the intended customer.
-- Optional analytics run only after opt-in and require a configured analytics ID. Core product browsing does not require analytics consent.
-- The order form collects contact and delivery information only when submitted. Review [`privacy-policy.html`](privacy-policy.html) and [`SECURITY.md`](SECURITY.md) before production use.
-- Report suspected vulnerabilities privately using the process in [`SECURITY.md`](SECURITY.md), not in a public issue.
+- Never commit `.env` or expose `SUPABASE_SECRET_KEY`, `ADMIN_PASSWORD` or `ADMIN_SESSION_SECRET` to browser code. `.gitignore` excludes local secrets; only placeholders belong in `.env.example`.
+- The API validates product IDs, stock and prices on the server. Admin sessions use signed, HttpOnly cookies backed by revocable database sessions.
+- Order tracking links contain private tokens. Share them only with the intended customer.
+- Analytics are opt-in. The essential-only preference does not enable optional analytics.
+- Read [`SECURITY.md`](SECURITY.md) for vulnerability reporting and production security notes. Review [`privacy-policy.html`](privacy-policy.html) before collecting customer details.
 
-## Readiness boundaries
+## Contributing and license
 
-This repository contains the storefront and backend integration code, but a fresh clone is **not production-ready by itself**. Production order handling requires a configured Supabase project, host environment secrets, a verified stock catalogue, HTTPS deployment and a controlled end-to-end order review. Merchant accounts and gateway credentials have not been supplied; therefore online payment collection is not enabled.
-
-## Contributing
-
-See [`CONTRIBUTING.md`](CONTRIBUTING.md) for development conventions and pull request guidance. Licensed under the [MIT License](LICENSE).
+See [`CONTRIBUTING.md`](CONTRIBUTING.md) for development conventions. This project is available under the [MIT License](LICENSE).
