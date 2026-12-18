@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self' https://open.er-api.com; object-src 'none'; base-uri 'self'; form-action 'self'">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="referrer" content="no-referrer">
+  <meta name="theme-color" content="#A82135">
+  <link rel="icon" type="image/svg+xml" href="/src/assets/images/favicon.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Nunito+Sans:wght@400;500;600;700;800&amp;family=Rubik:wght@500;600;700;800&amp;display=swap" rel="stylesheet">
+  <title>Tra cứu yêu cầu đặt hàng | DeltaDev Link</title>
+  <style>
+    :root { color-scheme: light; font-family: "Nunito Sans", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; color: #18212f; background: #f6f7f9; }
+    * { box-sizing: border-box; }
+    body { margin: 0; min-height: 100vh; }
+    header { display: flex; justify-content: space-between; gap: 1rem; padding: 1rem max(1rem, calc((100% - 50rem) / 2)); background: #fff; border-bottom: 1px solid #e4e7ec; }
+    .header-actions { display: flex; align-items: center; gap: .5rem; }
+    .brand-link { display: inline-flex; align-items: center; gap: .55rem; color: #861A2A; font-weight: 800; text-decoration: none; }
+    .brand-link img { width: 42px; height: 42px; object-fit: contain; }
+    .brand-link span { font-size: 1.08rem; letter-spacing: -.035em; }
+    a:focus-visible, button:focus-visible { outline: 3px solid #A8213555; outline-offset: 3px; }
+    main { width: min(100% - 2rem, 46rem); margin: 2.25rem auto; }
+    .panel { background: #fff; border: 1px solid #e4e7ec; border-radius: 1rem; padding: clamp(1.2rem, 4vw, 2rem); box-shadow: 0 10px 32px #1018280a; }
+    h1 { margin: 0 0 .4rem; font-family: Rubik, "Nunito Sans", sans-serif; font-size: clamp(1.6rem, 4vw, 2rem); line-height: 1.15; color: #861A2A; }
+    h2 { margin: 1.5rem 0 .75rem; font-size: 1.15rem; }
+    p { line-height: 1.6; }
+    .muted { color: #667085; }
+    .status { margin: 1rem 0; padding: .8rem 1rem; border-radius: .6rem; background: #eff8ff; color: #175cd3; }
+    .status.error { color: #b42318; background: #fef3f2; }
+    .order-meta { display: flex; justify-content: space-between; gap: 1rem; align-items: start; padding: 1rem 0; border-bottom: 1px solid #eaecf0; }
+    .badge { padding: .35rem .7rem; border-radius: 99px; background: #fff1f2; color: #861A2A; font-size: .85rem; font-weight: 750; white-space: nowrap; }
+    ul { padding-left: 1.2rem; }
+    li { margin: .4rem 0; }
+    .total-row { display: flex; justify-content: space-between; gap: 1rem; margin: .5rem 0; }
+    .total { padding-top: .8rem; border-top: 1px dashed #d0d5dd; font-size: 1.1rem; font-weight: 800; }
+    .timeline { list-style: none; padding: 0; }
+    .timeline li { position: relative; padding: 0 0 1rem 1.35rem; border-left: 2px solid #e4e7ec; }
+    .timeline li::before { content: ""; position: absolute; left: -.42rem; top: .2rem; width: .7rem; height: .7rem; border-radius: 50%; background: #861A2A; }
+    .timeline time { display: block; margin-top: .2rem; font-size: .82rem; color: #667085; }
+    button { min-height: 2.7rem; padding: .6rem 1rem; border: 0; border-radius: .55rem; background: #861A2A; color: #fff; cursor: pointer; font: inherit; font-weight: 700; }
+    button:disabled { opacity: .6; cursor: wait; }
+    .currency-control { display: inline-flex; align-items: center; gap: .4rem; margin: 0; color: #475467; font-size: .82rem; font-weight: 700; white-space: nowrap; }
+    .currency-control select { min-height: 2.7rem; padding: .45rem .65rem; border: 1px solid #d0d5dd; border-radius: .55rem; background: #fff; color: #344054; font: inherit; }
+    .currency-rate-note { margin: 1rem 0 0; color: #667085; font-size: .8rem; line-height: 1.5; }
+    .currency-rate-note a { color: #861A2A; font-weight: 700; }
+    .actions { display: flex; flex-wrap: wrap; gap: .75rem; margin-top: 1.25rem; }
+    .secondary { display: inline-flex; align-items: center; border: 1px solid #d0d5dd; border-radius: .55rem; padding: .6rem 1rem; color: #344054; text-decoration: none; font-weight: 700; }
+    [hidden] { display: none !important; }
+    @media (max-width: 480px) {
+      header { flex-wrap: wrap; }
+      .header-actions { width: 100%; justify-content: space-between; }
+    }
+  </style>
+</head>
+<body>
+    <header><a class="brand-link" href="/index.html" aria-label="DeltaDev Link home"><img src="/src/assets/images/delta-mekong-buffalo.webp" alt="" width="42" height="42"><span>DeltaDev Link</span></a><div class="header-actions"><label class="currency-control"><span data-en="Currency" data-vi="Tiền tệ">Tiền tệ</span><select data-currency-switcher aria-label="Display currency"><option value="VND">VND ₫</option><option value="USD">USD $</option><option value="EUR">EUR €</option></select></label><button id="languageToggle" type="button" class="secondary" aria-label="Switch language">EN</button></div></header>
+  <main>
+    <section class="panel">
+      <h1 data-en="Track your order request" data-vi="Tra cứu yêu cầu đặt hàng">Tra cứu yêu cầu đặt hàng</h1>
+      <p class="muted" data-en="This page uses the private link sent after you submit a request. Status changes when the shop updates the order." data-vi="Trang này dùng liên kết riêng được gửi sau khi bạn tạo yêu cầu. Trạng thái cập nhật khi shop xử lý đơn.">Trang này dùng liên kết riêng được gửi sau khi bạn tạo yêu cầu. Trạng thái cập nhật khi shop xử lý đơn.</p>
+      <div id="trackingStatus" class="status" role="status" aria-live="polite">Đang tải thông tin…</div>
+      <div id="orderDetails" hidden></div>
+      <p id="currencyRateNote" class="currency-rate-note"><span id="currencyRateMessage">Tỷ giá USD/EUR tham khảo; đơn hàng và thanh toán luôn tính bằng VND.</span> <a href="https://www.exchangerate-api.com" target="_blank" rel="noopener noreferrer">Rates By Exchange Rate API</a></p>
+      <div class="actions"><button id="refreshOrder" type="button" hidden data-en="Refresh status" data-vi="Tải trạng thái mới">Tải trạng thái mới</button><a class="secondary" href="/index.html#contact" data-en="Contact the shop" data-vi="Liên hệ shop">Liên hệ shop</a></div>
+    </section>
+  </main>
+  <script type="module" src="/src/js/track-order.js"></script>
+</body>
+</html>

@@ -4,6 +4,10 @@
  * @module managers/ComparisonManager
  */
 
+import { formatDisplayMoney } from '../services/CurrencyService.js';
+import logger from '../utils/logger.js';
+import { escapeHtml } from '../utils/security.js';
+
 export class ComparisonManager {
     constructor(appState, config) {
         this.appState = appState;
@@ -18,14 +22,14 @@ export class ComparisonManager {
      * Initialize comparison manager
      */
     init() {
-        console.log('[ComparisonManager] Initializing...');
+        logger.info('[ComparisonManager] Initializing...');
         
         this.loadCompareList();
         this.createComparisonUI();
         this.attachEventListeners();
         this.updateCompareCount();
         
-        console.log('[ComparisonManager] Initialized with', this.compareList.length, 'items');
+        logger.info('[ComparisonManager] Initialized with', this.compareList.length, 'items');
     }
 
     /**
@@ -34,11 +38,38 @@ export class ComparisonManager {
     loadCompareList() {
         try {
             const saved = localStorage.getItem('compare');
-            this.compareList = saved ? JSON.parse(saved) : [];
+            const parsed = saved ? JSON.parse(saved) : [];
+            const normalized = new Map();
+            if (Array.isArray(parsed)) {
+                parsed.forEach((item) => {
+                    if (typeof item?.id !== 'string' || normalized.size >= this.maxCompare || normalized.has(item.id)) return;
+                    const product = this.getCatalogProduct(item.id);
+                    if (product) normalized.set(product.id, product);
+                });
+            }
+            this.compareList = Array.from(normalized.values());
+            this.saveCompareList();
         } catch (error) {
-            console.error('[ComparisonManager] Failed to load compare list:', error);
+            logger.error('[ComparisonManager] Failed to load compare list:', error);
             this.compareList = [];
         }
+    }
+
+    getCatalogProduct(productId) {
+        const button = Array.from(document.querySelectorAll('.product-card .add-to-cart'))
+            .find((candidate) => candidate.dataset.productId === productId);
+        if (!button) return null;
+        const price = Number.parseInt(button.dataset.productPrice, 10);
+        if (!Number.isSafeInteger(price) || price <= 0) return null;
+        return {
+            id: button.dataset.productId,
+            name: button.dataset.productName || button.dataset.productNameVi || button.dataset.productNameEn || '',
+            nameEn: button.dataset.productNameEn || button.dataset.productName || '',
+            nameVi: button.dataset.productNameVi || button.dataset.productName || '',
+            price,
+            image: button.dataset.productImage || '',
+            unit: button.dataset.productUnit || 'kg'
+        };
     }
 
     /**
@@ -48,7 +79,7 @@ export class ComparisonManager {
         try {
             localStorage.setItem('compare', JSON.stringify(this.compareList));
         } catch (error) {
-            console.error('[ComparisonManager] Failed to save compare list:', error);
+            logger.error('[ComparisonManager] Failed to save compare list:', error);
         }
     }
 
@@ -60,13 +91,16 @@ export class ComparisonManager {
         const nav = document.querySelector('nav .container');
         if (nav) {
             const compareBtn = document.createElement('button');
+            compareBtn.type = 'button';
             compareBtn.id = 'compareButton';
-            compareBtn.className = 'relative p-2 hover:text-primary transition hidden';
+            compareBtn.className = 'nav-icon-button hidden';
+            compareBtn.setAttribute('aria-controls', 'comparisonModal');
+            compareBtn.setAttribute('aria-label', 'Compare selected products');
             compareBtn.innerHTML = `
-                <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"/>
                 </svg>
-                <span id="compareCount" class="absolute -top-1 -right-1 bg-blue-500 text-white text-xs rounded-full w-5 h-5 flex items-center justify-center">0</span>
+                <span id="compareCount" class="nav-badge">0</span>
             `;
             
             // Insert before wishlist or cart button
@@ -86,6 +120,8 @@ export class ComparisonManager {
         const modal = document.createElement('div');
         modal.id = 'comparisonModal';
         modal.className = 'fixed inset-0 bg-black/70 backdrop-blur-sm hidden z-[100] flex items-center justify-center p-4';
+        modal.setAttribute('role', 'dialog');
+        modal.setAttribute('aria-modal', 'true');
         modal.innerHTML = `
             <div class="bg-white rounded-3xl max-w-7xl w-full max-h-[90vh] overflow-y-auto relative">
                 <!-- Close Button -->
@@ -151,12 +187,17 @@ export class ComparisonManager {
             this.updateCompareCount();
             this.renderComparison();
         });
+        document.addEventListener('languageChanged', () => this.renderComparison());
+        document.addEventListener('currencyChanged', () => this.renderComparison());
+        document.addEventListener('exchangeRatesUpdated', () => this.renderComparison());
     }
 
     /**
      * Toggle product in comparison
      */
     toggleCompare(product) {
+        product = this.getCatalogProduct(product?.id);
+        if (!product) return false;
         const exists = this.compareList.find(p => p.id === product.id);
         
         if (exists) {
@@ -198,6 +239,14 @@ export class ComparisonManager {
         }
     }
 
+    updateComparisonLanguage() {
+        const language = document.documentElement.lang || 'vi';
+        this.panel?.querySelectorAll('[data-en], [data-vi]').forEach((element) => {
+            const text = element.getAttribute(`data-${language}`);
+            if (text) element.textContent = text;
+        });
+    }
+
     /**
      * Render comparison table
      */
@@ -215,107 +264,60 @@ export class ComparisonManager {
         
         table.classList.remove('hidden');
         emptyState.classList.add('hidden');
+        const language = document.documentElement.lang || 'vi';
         
-        // Build comparison table
+        // Compare only catalogue facts currently available on the page.
         table.innerHTML = `
             <div class="overflow-x-auto">
                 <table class="w-full border-collapse">
                     <thead>
                         <tr class="border-b-2 border-gray-200">
-                            <th class="p-4 text-left font-semibold sticky left-0 bg-white z-10">
-                                <span data-en="Feature" data-vi="Đặc điểm">Đặc điểm</span>
-                            </th>
-                            ${this.compareList.map(product => `
+                            <th class="p-4 text-left font-semibold sticky left-0 bg-white z-10" data-en="Product" data-vi="Sản phẩm">Product</th>
+                            ${this.compareList.map(product => {
+                                const name = language === 'en' ? product.nameEn : product.nameVi;
+                                return `
                                 <th class="p-4 text-center min-w-[200px]">
                                     <div class="relative">
-                                        <button class="remove-from-compare absolute top-0 right-0 w-6 h-6 bg-red-500 text-white rounded-full flex items-center justify-center text-xs hover:bg-red-600 transition" data-product-id="${product.id}">×</button>
-                                        <img src="${product.image}" alt="${product.name}" class="w-32 h-32 object-cover rounded-lg mx-auto mb-3">
-                                        <h3 class="font-bold text-sm">${product.name}</h3>
+                                        <button type="button" class="remove-from-compare absolute top-0 right-0 w-6 h-6 bg-red-500 text-white rounded-full" data-product-id="${escapeHtml(product.id)}" aria-label="Remove product">×</button>
+                                        <img src="${escapeHtml(product.image || '')}" alt="${escapeHtml(name)}" class="w-32 h-32 object-cover rounded-lg mx-auto mb-3">
+                                        <h3 class="font-bold text-sm">${escapeHtml(name)}</h3>
                                     </div>
                                 </th>
-                            `).join('')}
+                            `;
+                            }).join('')}
                         </tr>
                     </thead>
                     <tbody>
                         <tr class="border-b border-gray-100">
-                            <td class="p-4 font-semibold sticky left-0 bg-white" data-en="Price" data-vi="Giá">Giá</td>
+                            <td class="p-4 font-semibold sticky left-0 bg-white" data-en="Catalogue price" data-vi="Giá niêm yết">Catalogue price</td>
                             ${this.compareList.map(product => `
                                 <td class="p-4 text-center">
-                                    <span class="text-primary font-bold text-lg">${this.formatPrice(product.price)}</span>
-                                </td>
-                            `).join('')}
-                        </tr>
-                        <tr class="border-b border-gray-100">
-                            <td class="p-4 font-semibold sticky left-0 bg-white" data-en="Rating" data-vi="Đánh giá">Đánh giá</td>
-                            ${this.compareList.map(() => `
-                                <td class="p-4 text-center">
-                                    <div class="flex justify-center gap-1">
-                                        ${this.renderStars(4.8)}
-                                    </div>
-                                    <span class="text-sm text-gray-500">(127)</span>
-                                </td>
-                            `).join('')}
-                        </tr>
-                        <tr class="border-b border-gray-100">
-                            <td class="p-4 font-semibold sticky left-0 bg-white" data-en="Natural Ingredients" data-vi="Nguyên liệu tự nhiên">Nguyên liệu tự nhiên</td>
-                            ${this.compareList.map(() => `
-                                <td class="p-4 text-center">
-                                    <svg class="w-6 h-6 text-green-500 mx-auto" fill="currentColor" viewBox="0 0 20 20">
-                                        <path fill-rule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clip-rule="evenodd"/>
-                                    </svg>
-                                </td>
-                            `).join('')}
-                        </tr>
-                        <tr class="border-b border-gray-100">
-                            <td class="p-4 font-semibold sticky left-0 bg-white" data-en="No Preservatives" data-vi="Không chất bảo quản">Không chất bảo quản</td>
-                            ${this.compareList.map(() => `
-                                <td class="p-4 text-center">
-                                    <svg class="w-6 h-6 text-green-500 mx-auto" fill="currentColor" viewBox="0 0 20 20">
-                                        <path fill-rule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clip-rule="evenodd"/>
-                                    </svg>
-                                </td>
-                            `).join('')}
-                        </tr>
-                        <tr class="border-b border-gray-100">
-                            <td class="p-4 font-semibold sticky left-0 bg-white" data-en="HACCP Certified" data-vi="Chứng nhận HACCP">Chứng nhận HACCP</td>
-                            ${this.compareList.map(() => `
-                                <td class="p-4 text-center">
-                                    <svg class="w-6 h-6 text-green-500 mx-auto" fill="currentColor" viewBox="0 0 20 20">
-                                        <path fill-rule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clip-rule="evenodd"/>
-                                    </svg>
-                                </td>
-                            `).join('')}
-                        </tr>
-                        <tr class="border-b border-gray-100">
-                            <td class="p-4 font-semibold sticky left-0 bg-white" data-en="Fresh Daily" data-vi="Tươi mỗi ngày">Tươi mỗi ngày</td>
-                            ${this.compareList.map(() => `
-                                <td class="p-4 text-center">
-                                    <svg class="w-6 h-6 text-green-500 mx-auto" fill="currentColor" viewBox="0 0 20 20">
-                                        <path fill-rule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clip-rule="evenodd"/>
-                                    </svg>
+                                    <span class="text-primary font-bold text-lg">${this.formatPrice(product.price)} / ${escapeHtml(product.unit || 'kg')}</span>
                                 </td>
                             `).join('')}
                         </tr>
                         <tr>
-                            <td class="p-4 font-semibold sticky left-0 bg-white" data-en="Action" data-vi="Hành động">Hành động</td>
+                            <td class="p-4 font-semibold sticky left-0 bg-white" data-en="Availability" data-vi="Tình trạng hàng">Availability</td>
+                            ${this.compareList.map(() => `
+                                <td class="p-4 text-center text-gray-600" data-en="Confirm with the shop" data-vi="Shop xác nhận">Confirm with the shop</td>
+                            `).join('')}
+                        </tr>
+                        <tr>
+                            <td class="p-4 font-semibold sticky left-0 bg-white" data-en="Action" data-vi="Hành động">Action</td>
                             ${this.compareList.map(product => `
                                 <td class="p-4 text-center">
-                                    <button class="add-to-cart-from-compare px-4 py-2 bg-primary text-white rounded-lg hover:bg-primary-dark transition w-full" data-product='${JSON.stringify(product)}'>
-                                        <span data-en="Add to Cart" data-vi="Thêm vào giỏ">Thêm vào giỏ</span>
-                                    </button>
+                                    <button type="button" class="add-to-cart-from-compare px-4 py-2 bg-primary text-white rounded-lg w-full" data-product-id="${escapeHtml(product.id)}" data-en="Add to cart" data-vi="Thêm vào giỏ">Add to cart</button>
                                 </td>
                             `).join('')}
                         </tr>
                     </tbody>
                 </table>
             </div>
-            
             <div class="mt-6 flex justify-center">
-                <button id="clearComparison" class="px-6 py-3 border-2 border-gray-300 rounded-lg hover:border-red-500 hover:text-red-500 transition">
-                    <span data-en="Clear All" data-vi="Xóa tất cả">Xóa tất cả</span>
-                </button>
+                <button type="button" id="clearComparison" class="px-6 py-3 border-2 border-gray-300 rounded-lg" data-en="Clear all" data-vi="Xóa tất cả">Clear all</button>
             </div>
         `;
+        this.updateComparisonLanguage();
         
         // Attach event listeners
         table.querySelectorAll('.remove-from-compare').forEach(btn => {
@@ -325,13 +327,12 @@ export class ComparisonManager {
             });
         });
         
-        table.querySelectorAll('.add-to-cart-from-compare').forEach(btn => {
+        table.querySelectorAll('.add-to-cart-from-compare').forEach((btn) => {
             btn.addEventListener('click', () => {
-                const product = JSON.parse(btn.dataset.product);
-                document.dispatchEvent(new CustomEvent('addToCart', {
+                const product = this.compareList.find((item) => item.id === btn.dataset.productId);
+                if (product) document.dispatchEvent(new CustomEvent('addToCart', {
                     detail: { ...product, quantity: 1 }
                 }));
-                this.showNotification('success', 'Đã thêm vào giỏ hàng!');
             });
         });
         
@@ -380,26 +381,13 @@ export class ComparisonManager {
         document.body.style.overflow = '';
     }
 
-    /**
-     * Render star rating
-     */
-    renderStars(rating) {
-        const fullStars = Math.floor(rating);
-        let html = '';
-        for (let i = 0; i < fullStars; i++) {
-            html += '<svg class="w-4 h-4 text-yellow-400" fill="currentColor" viewBox="0 0 20 20"><path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z"/></svg>';
-        }
-        return html;
-    }
+
 
     /**
      * Format price
      */
     formatPrice(price) {
-        return new Intl.NumberFormat('vi-VN', {
-            style: 'currency',
-            currency: 'VND'
-        }).format(price);
+        return formatDisplayMoney(price);
     }
 
     /**

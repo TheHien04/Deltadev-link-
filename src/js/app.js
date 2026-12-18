@@ -7,6 +7,7 @@
 import APP_CONFIG from './config/app.config.js';
 import appState from './state/AppState.js';
 import LanguageManager from './managers/LanguageManager.js';
+import CurrencyManager from './managers/CurrencyManager.js';
 import NavigationManager from './managers/NavigationManager.js';
 import FormHandler from './managers/FormHandler.js';
 import AnimationManager from './managers/AnimationManager.js';
@@ -17,13 +18,9 @@ import ProductSearchManager from './managers/ProductSearchManager.js';
 import ProductDetailsManager from './managers/ProductDetailsManager.js';
 import WishlistManager from './managers/WishlistManager.js';
 import ComparisonManager from './managers/ComparisonManager.js';
-import ReviewManager from './managers/ReviewManager.js';
-import OrderTrackingManager from './managers/OrderTrackingManager.js';
-import UserAccountManager from './managers/UserAccountManager.js';
-import StockManager from './managers/StockManager.js';
-import LoyaltyProgramManager from './managers/LoyaltyProgramManager.js';
-import NewsletterManager from './managers/NewsletterManager.js';
 import { initAnalytics } from './services/Analytics.js';
+import { storefrontApi } from './services/StorefrontApi.js';
+import { formatDisplayMoney } from './services/CurrencyService.js';
 import { ENV } from './config/env.config.js';
 import logger from './utils/logger.js';
 
@@ -43,9 +40,10 @@ class App {
             appState.set('isLoading', true);
             
             await this.waitForDOM();
+            initAnalytics(APP_CONFIG.analytics);
+            await this.initializeCatalog();
             await this.initializeManagers();
             this.setupEventListeners();
-            initAnalytics(APP_CONFIG.analytics);
             
             if (APP_CONFIG.features.enableServiceWorker && ENV.features.enableServiceWorker) {
                 this.registerServiceWorker();
@@ -60,6 +58,71 @@ class App {
         } catch (error) {
             logger.error('[App]', 'Initialization failed:', error);
             appState.set('isLoading', false);
+            throw error;
+        }
+    }
+
+    async initializeCatalog() {
+        try {
+            const payload = await storefrontApi.getCatalog();
+            if (!Array.isArray(payload.products)) return;
+            const language = document.documentElement.lang === 'en' ? 'en' : 'vi';
+            payload.products.forEach((product) => {
+                const button = Array.from(document.querySelectorAll('.product-card .add-to-cart'))
+                    .find((candidate) => candidate.dataset.productId === product.id);
+                const card = button?.closest('.product-card');
+                if (!button || !card) return;
+
+                const title = card.querySelector('.product-info h3');
+                const price = card.querySelector('.product-info [data-price-vnd]');
+                const unit = card.querySelector('[data-product-unit-label]');
+                const stock = card.querySelector('[data-stock-status]');
+                if (title) {
+                    title.dataset.en = product.nameEn;
+                    title.dataset.vi = product.nameVi;
+                    title.textContent = language === 'en' ? product.nameEn : product.nameVi;
+                }
+                if (price) {
+                    price.dataset.priceVnd = String(product.priceVnd);
+                    price.textContent = formatDisplayMoney(product.priceVnd, language);
+                }
+                if (unit) {
+                    const englishUnit = product.unit === 'box' ? '/box' : `/${product.unit}`;
+                    const vietnameseUnit = product.unit === 'box' ? '/hộp' : `/${product.unit}`;
+                    unit.dataset.en = englishUnit;
+                    unit.dataset.vi = vietnameseUnit;
+                    unit.textContent = language === 'en' ? englishUnit : vietnameseUnit;
+                }
+
+                button.dataset.productPrice = String(product.priceVnd);
+                button.dataset.productUnit = product.unit;
+                button.dataset.productCategory = product.category;
+                button.dataset.productName = product.nameVi;
+                button.dataset.productNameVi = product.nameVi;
+                button.dataset.productNameEn = product.nameEn;
+                button.disabled = product.inStock === false;
+                button.setAttribute('aria-disabled', String(product.inStock === false));
+                if (stock) {
+                    stock.dataset.en = product.stockKnown ? (product.inStock ? 'In stock — availability confirmed by shop' : 'Out of stock') : 'Availability confirmed by shop';
+                    stock.dataset.vi = product.stockKnown ? (product.inStock ? 'Còn hàng — shop xác nhận khi nhận đơn' : 'Tạm hết hàng') : 'Shop xác nhận tình trạng hàng';
+                    stock.textContent = stock.getAttribute(`data-${language}`);
+                }
+
+                const option = document.querySelector(`#product option[value="${CSS.escape(product.id)}"]`);
+                if (option) {
+                    option.disabled = product.inStock === false;
+                    option.dataset.price = String(product.priceVnd);
+                    option.dataset.productNameEn = product.nameEn;
+                    option.dataset.productNameVi = product.nameVi;
+                    option.dataset.unitEn = product.unit === 'box' ? '/box' : `/${product.unit}`;
+                    option.dataset.unitVi = product.unit === 'box' ? '/hộp' : `/${product.unit}`;
+                    option.dataset.en = `${product.nameEn} - ${formatDisplayMoney(product.priceVnd, 'en')}${option.dataset.unitEn}`;
+                    option.dataset.vi = `${product.nameVi} - ${formatDisplayMoney(product.priceVnd, 'vi')}${option.dataset.unitVi}`;
+                    option.textContent = `${language === 'en' ? product.nameEn : product.nameVi} — ${formatDisplayMoney(product.priceVnd, language)}${language === 'en' ? option.dataset.unitEn : option.dataset.unitVi}`;
+                }
+            });
+        } catch (error) {
+            logger.info('[App]', `Live catalogue unavailable; using published catalogue copy (${error.message})`);
         }
     }
 
@@ -85,14 +148,14 @@ class App {
         // Language Manager
         this.managers.language = new LanguageManager();
         this.managers.language.init();
+
+        // Currency selection only changes displayed prices. The checkout stays VND.
+        this.managers.currency = new CurrencyManager();
+        this.managers.currency.init();
         
         // Navigation Manager
         this.managers.navigation = new NavigationManager();
         this.managers.navigation.init();
-        
-        // User Account Manager
-        this.managers.userAccount = new UserAccountManager(appState, APP_CONFIG);
-        this.managers.userAccount.init();
         
         // Form Handler
         this.managers.form = new FormHandler();
@@ -118,7 +181,7 @@ class App {
         this.managers.productSearch = new ProductSearchManager(appState, APP_CONFIG);
         this.managers.productSearch.init();
         
-        // Product Details Manager (modal, quick view, related products)
+        // Product Details Manager (catalogue details modal)
         this.managers.productDetails = new ProductDetailsManager(appState, APP_CONFIG);
         this.managers.productDetails.init();
         
@@ -129,26 +192,6 @@ class App {
         // Comparison Manager (compare up to 3 products)
         this.managers.comparison = new ComparisonManager(appState, APP_CONFIG);
         this.managers.comparison.init();
-        
-        // Review Manager (product reviews and ratings)
-        this.managers.review = new ReviewManager(appState, APP_CONFIG);
-        this.managers.review.init();
-        
-        // Order Tracking Manager (track orders and history)
-        this.managers.orderTracking = new OrderTrackingManager(appState, APP_CONFIG);
-        this.managers.orderTracking.init();
-        
-        // Stock Manager (inventory & social proof)
-        this.managers.stock = new StockManager(appState, APP_CONFIG);
-        this.managers.stock.init();
-        
-        // Loyalty Program Manager (points & rewards)
-        this.managers.loyalty = new LoyaltyProgramManager(appState, APP_CONFIG);
-        this.managers.loyalty.init();
-        
-        // Newsletter Manager (email subscriptions)
-        this.managers.newsletter = new NewsletterManager(appState, APP_CONFIG);
-        this.managers.newsletter.init();
         
         // Animation Manager (wait for external libraries)
         this.managers.animation = new AnimationManager();
@@ -197,7 +240,7 @@ class App {
         }
 
         try {
-            const registration = await navigator.serviceWorker.register('/public/service-worker.js', { scope: '/' });
+            const registration = await navigator.serviceWorker.register('/service-worker.js', { scope: '/' });
             logger.info('[App]', 'Service Worker registered:', registration.scope);
             
             registration.addEventListener('updatefound', () => {

@@ -1,8 +1,12 @@
 /**
  * Product Details Manager
- * Handles product detail modal, quick view, and related products
+ * Handles the product details modal
  * @module managers/ProductDetailsManager
  */
+
+import logger from '../utils/logger.js';
+import { escapeHtml } from '../utils/security.js';
+import { formatDisplayMoney } from '../services/CurrencyService.js';
 
 export class ProductDetailsManager {
     constructor(appState, config) {
@@ -10,18 +14,21 @@ export class ProductDetailsManager {
         this.config = config;
         this.modal = null;
         this.currentProduct = null;
+        this.returnFocusTarget = null;
     }
 
     /**
      * Initialize product details manager
      */
     init() {
-        console.log('[ProductDetailsManager] Initializing...');
+        logger.info('[ProductDetailsManager] Initializing...');
         
         this.createModal();
         this.attachEventListeners();
+        document.addEventListener('currencyChanged', () => this.refreshDisplayedPrice());
+        document.addEventListener('exchangeRatesUpdated', () => this.refreshDisplayedPrice());
         
-        console.log('[ProductDetailsManager] Initialized successfully');
+        logger.info('[ProductDetailsManager] Initialized successfully');
     }
 
     /**
@@ -31,6 +38,8 @@ export class ProductDetailsManager {
         const modal = document.createElement('div');
         modal.id = 'productDetailsModal';
         modal.className = 'fixed inset-0 bg-black/70 backdrop-blur-sm hidden z-[100] flex items-center justify-center p-4';
+        modal.setAttribute('aria-hidden', 'true');
+        modal.inert = true;
         modal.innerHTML = `
             <div class="bg-white rounded-3xl max-w-6xl w-full max-h-[90vh] overflow-y-auto relative">
                 <!-- Close Button -->
@@ -76,23 +85,26 @@ export class ProductDetailsManager {
                 !e.target.closest('.compare-btn')) {
                 const button = productCard.querySelector('.add-to-cart');
                 if (button) {
+                    this.returnFocusTarget = e.target.closest('.product-details-trigger') || productCard;
+                    productCard.tabIndex = -1;
                     this.showProductDetails({
                         id: button.dataset.productId,
-                        name: button.dataset.productName,
+                        name: productCard.querySelector('.product-info h3')?.textContent?.trim() || button.dataset.productName,
+                        nameEn: productCard.querySelector('.product-info h3')?.getAttribute('data-en') || button.dataset.productNameEn,
+                        nameVi: productCard.querySelector('.product-info h3')?.getAttribute('data-vi') || button.dataset.productName,
                         price: parseInt(button.dataset.productPrice),
+                        unit: button.dataset.productUnit || 'kg',
                         image: button.dataset.productImage,
-                        description: productCard.querySelector('.product-info p')?.textContent || '',
-                        badge: productCard.querySelector('[class*="bg-"]')?.textContent?.trim() || ''
+                        description: productCard.querySelector('.product-info p')?.textContent || ''
                     });
                 }
             }
         });
 
-        // ESC key to close
-        document.addEventListener('keydown', (e) => {
-            if (e.key === 'Escape' && !this.modal?.classList.contains('hidden')) {
-                this.closeModal();
-            }
+        document.addEventListener('keydown', (event) => {
+            if (!this.modal || this.modal.classList.contains('hidden')) return;
+            if (event.key === 'Escape') this.closeModal();
+            if (event.key === 'Tab') this.trapModalFocus(event);
         });
     }
 
@@ -101,177 +113,56 @@ export class ProductDetailsManager {
      */
     showProductDetails(product) {
         this.currentProduct = product;
-        
         const modalContent = document.getElementById('modalContent');
         if (!modalContent) return;
 
+        const language = this.appState.get('currentLanguage') || 'vi';
+        const maxQuantity = this.config.cart.maxQuantityPerItem;
+        document.getElementById('closeProductModal')?.setAttribute('aria-label', language === 'vi' ? 'Đóng chi tiết sản phẩm' : 'Close product details');
+        const text = language === 'vi'
+            ? { availability: 'Tình trạng hàng và chi tiết sản phẩm cần được shop xác nhận.', quantity: 'Số lượng', add: 'Thêm vào giỏ', wishlist: 'Yêu thích', compare: 'So sánh' }
+            : { availability: 'Ask the shop to confirm availability and product details.', quantity: 'Quantity', add: 'Add to cart', wishlist: 'Add to wishlist', compare: 'Compare' };
+
         modalContent.innerHTML = `
             <div class="grid md:grid-cols-2 gap-8">
-                <!-- Product Images -->
-                <div class="space-y-4">
-                    <div class="aspect-square rounded-2xl overflow-hidden bg-gray-100">
-                        <img src="${product.image}" alt="${product.name}" class="w-full h-full object-cover">
-                    </div>
-                    <!-- Thumbnail gallery can be added here -->
+                <div class="aspect-square overflow-hidden rounded-2xl bg-gray-100">
+                    <img src="${escapeHtml(product.image)}" alt="${escapeHtml(product.name)}" class="h-full w-full object-cover">
                 </div>
-
-                <!-- Product Info -->
                 <div class="space-y-6">
-                    <!-- Badge -->
-                    ${product.badge ? `<span class="inline-block px-4 py-2 bg-primary/10 text-primary rounded-full text-sm font-semibold">${product.badge}</span>` : ''}
-                    
-                    <!-- Product Name -->
-                    <h2 class="text-3xl md:text-4xl font-display font-bold text-gray-800">${product.name}</h2>
-                    
-                    <!-- Rating -->
-                    <div class="flex items-center gap-3">
-                        <div class="flex gap-1">
-                            ${this.renderStars(4.8)}
-                        </div>
-                        <span class="text-gray-600">(127 reviews)</span>
+                    <h2 id="modalProductTitle" class="text-3xl font-bold text-gray-800">${escapeHtml(product.name)}</h2>
+                    <div class="border-y border-gray-200 py-4">
+                        <span class="text-4xl font-bold text-primary">${this.formatPrice(product.price)}</span>
+                        <span class="text-gray-500"> / ${escapeHtml(product.unit || 'kg')}</span>
                     </div>
-                    
-                    <!-- Price -->
-                    <div class="py-4 border-y border-gray-200">
-                        <div class="flex items-baseline gap-2">
-                            <span class="text-4xl font-bold text-primary">${this.formatPrice(product.price)}</span>
-                            <span class="text-gray-500">/kg</span>
-                        </div>
-                    </div>
-                    
-                    <!-- Description -->
+                    <p class="leading-relaxed text-gray-600">${escapeHtml(product.description)}</p>
+                    <p class="rounded-lg bg-gray-50 p-3 text-sm text-gray-600">${text.availability}</p>
                     <div>
-                        <h3 class="text-lg font-semibold mb-2" data-en="Description" data-vi="Mô tả">Mô tả</h3>
-                        <p class="text-gray-600 leading-relaxed">${product.description}</p>
-                    </div>
-                    
-                    <!-- Features -->
-                    <div class="space-y-3">
-                        <h3 class="text-lg font-semibold" data-en="Features" data-vi="Đặc điểm">Đặc điểm</h3>
-                        <ul class="space-y-2">
-                            <li class="flex items-center gap-2 text-gray-600">
-                                <svg class="w-5 h-5 text-green-500" fill="currentColor" viewBox="0 0 20 20">
-                                    <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z"/>
-                                </svg>
-                                <span data-en="100% Natural Ingredients" data-vi="100% Nguyên liệu tự nhiên">100% Nguyên liệu tự nhiên</span>
-                            </li>
-                            <li class="flex items-center gap-2 text-gray-600">
-                                <svg class="w-5 h-5 text-green-500" fill="currentColor" viewBox="0 0 20 20">
-                                    <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z"/>
-                                </svg>
-                                <span data-en="No Preservatives" data-vi="Không chất bảo quản">Không chất bảo quản</span>
-                            </li>
-                            <li class="flex items-center gap-2 text-gray-600">
-                                <svg class="w-5 h-5 text-green-500" fill="currentColor" viewBox="0 0 20 20">
-                                    <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z"/>
-                                </svg>
-                                <span data-en="HACCP Certified" data-vi="Chứng nhận HACCP">Chứng nhận HACCP</span>
-                            </li>
-                            <li class="flex items-center gap-2 text-gray-600">
-                                <svg class="w-5 h-5 text-green-500" fill="currentColor" viewBox="0 0 20 20">
-                                    <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z"/>
-                                </svg>
-                                <span data-en="Fresh Daily" data-vi="Tươi mỗi ngày">Tươi mỗi ngày</span>
-                            </li>
-                        </ul>
-                    </div>
-                    
-                    <!-- Quantity Selector -->
-                    <div>
-                        <!-- Product Variants -->
-                        <div class="mb-4">
-                            <label class="block text-sm font-semibold mb-2" data-en="Options" data-vi="Tùy chọn">Tùy chọn</label>
-                            <div class="flex flex-wrap gap-2">
-                                <button class="px-4 py-2 border-2 border-primary bg-primary/10 text-primary rounded-lg font-semibold transition variant-option active">
-                                    <span data-en="Standard (500g)" data-vi="Tiêu chuẩn (500g)">Tiêu chuẩn (500g)</span>
-                                </button>
-                                <button class="px-4 py-2 border-2 border-gray-200 hover:border-primary hover:bg-primary/5 rounded-lg font-semibold transition variant-option">
-                                    <span data-en="Family Pack (1kg)" data-vi="Gói gia đình (1kg)">Gói gia đình (1kg)</span>
-                                </button>
-                                <button class="px-4 py-2 border-2 border-gray-200 hover:border-primary hover:bg-primary/5 rounded-lg font-semibold transition variant-option">
-                                    <span data-en="Gift Box (750g)" data-vi="Hộp quà (750g)">Hộp quà (750g)</span>
-                                </button>
-                            </div>
-                        </div>
-                        
-                        <label class="block text-sm font-semibold mb-2" data-en="Quantity" data-vi="Số lượng">Số lượng</label>
-                        <div class="flex items-center gap-4">
-                            <div class="flex items-center border-2 border-gray-200 rounded-lg">
-                                <button id="decreaseQty" class="px-4 py-2 hover:bg-gray-100 transition">
-                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 12H4"/>
-                                    </svg>
-                                </button>
-                                <input type="number" id="productQty" value="1" min="1" max="99" class="w-16 text-center border-x-2 border-gray-200 py-2 font-semibold">
-                                <button id="increaseQty" class="px-4 py-2 hover:bg-gray-100 transition">
-                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/>
-                                    </svg>
-                                </button>
-                            </div>
-                            <span class="text-gray-500" data-en="kg" data-vi="kg">kg</span>
+                        <label for="productQty" class="mb-2 block text-sm font-semibold">${text.quantity}</label>
+                        <div class="flex items-center gap-3">
+                            <button type="button" id="decreaseQty" class="rounded border px-3 py-2" aria-label="Decrease quantity">−</button>
+                            <input type="number" id="productQty" value="1" min="1" max="${maxQuantity}" inputmode="numeric" class="w-20 rounded border px-3 py-2 text-center">
+                            <button type="button" id="increaseQty" class="rounded border px-3 py-2" aria-label="Increase quantity">+</button>
+                            <span class="text-gray-500">${escapeHtml(product.unit || 'kg')}</span>
                         </div>
                     </div>
-                    
-                    <!-- Action Buttons -->
-                    <div class="flex flex-col sm:flex-row gap-3">
-                        <button id="modalAddToCart" class="flex-1 py-4 bg-primary text-white rounded-xl hover:bg-primary-dark transition font-semibold text-lg flex items-center justify-center gap-2">
-                            <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 3h2l.4 2M7 13h10l4-8H5.4M7 13L5.4 5M7 13l-2.293 2.293c-.63.63-.184 1.707.707 1.707H17m0 0a2 2 0 100 4 2 2 0 000-4zm-8 2a2 2 0 11-4 0 2 2 0 014 0z"/>
-                            </svg>
-                            <span data-en="Add to Cart" data-vi="Thêm vào giỏ">Thêm vào giỏ</span>
-                        </button>
-                        <button id="addToWishlist" class="px-6 py-4 border-2 border-gray-300 rounded-xl hover:border-primary hover:text-primary transition flex items-center justify-center gap-2">
-                            <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z"/>
-                            </svg>
-                        </button>
-                        <button id="addToCompare" class="px-6 py-4 border-2 border-gray-300 rounded-xl hover:border-primary hover:text-primary transition flex items-center justify-center gap-2">
-                            <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"/>
-                            </svg>
-                        </button>
+                    <div class="flex flex-wrap gap-3">
+                        <button type="button" id="modalAddToCart" class="rounded-xl bg-primary px-5 py-3 font-semibold text-white">${text.add}</button>
+                        <button type="button" id="addToWishlist" class="rounded-xl border px-5 py-3">${text.wishlist}</button>
+                        <button type="button" id="addToCompare" class="rounded-xl border px-5 py-3">${text.compare}</button>
                     </div>
-                    
-                    <!-- Social Share -->
-                    <div class="pt-4 border-t border-gray-200">
-                        <p class="text-sm text-gray-600 mb-3" data-en="Share this product:" data-vi="Chia sẻ sản phẩm:">Chia sẻ sản phẩm:</p>
-                        <div class="flex gap-2">
-                            <button class="p-2 border border-gray-200 rounded-lg hover:bg-gray-50 transition" title="Share on Facebook">
-                                <svg class="w-5 h-5 text-blue-600" fill="currentColor" viewBox="0 0 24 24"><path d="M24 12.073c0-6.627-5.373-12-12-12s-12 5.373-12 12c0 5.99 4.388 10.954 10.125 11.854v-8.385H7.078v-3.47h3.047V9.43c0-3.007 1.792-4.669 4.533-4.669 1.312 0 2.686.235 2.686.235v2.953H15.83c-1.491 0-1.956.925-1.956 1.874v2.25h3.328l-.532 3.47h-2.796v8.385C19.612 23.027 24 18.062 24 12.073z"/></svg>
-                            </button>
-                            <button class="p-2 border border-gray-200 rounded-lg hover:bg-gray-50 transition" title="Share on Zalo">
-                                <svg class="w-5 h-5 text-blue-500" fill="currentColor" viewBox="0 0 24 24"><text x="2" y="18" font-size="18" font-weight="bold">Z</text></svg>
-                            </button>
-                            <button class="p-2 border border-gray-200 rounded-lg hover:bg-gray-50 transition" title="Copy Link">
-                                <svg class="w-5 h-5 text-gray-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"/></svg>
-                            </button>
-                        </div>
-                    </div>
-                </div>
-            </div>
-            
-            <!-- Related Products -->
-            <div class="mt-12 pt-8 border-t border-gray-200">
-                <h3 class="text-2xl font-bold mb-6" data-en="Related Products" data-vi="Sản phẩm liên quan">Sản phẩm liên quan</h3>
-                <div id="relatedProducts" class="grid grid-cols-2 md:grid-cols-4 gap-4">
-                    <!-- Related products will be injected here -->
                 </div>
             </div>
         `;
 
-        // Attach modal-specific event listeners
         this.attachModalEventListeners(product);
-        
-        // Show modal with animation
         this.modal.classList.remove('hidden');
-        setTimeout(() => this.modal.classList.add('opacity-100'), 10);
-        
-        // Prevent body scroll
+        this.modal.setAttribute('role', 'dialog');
+        this.modal.setAttribute('aria-modal', 'true');
+        this.modal.setAttribute('aria-labelledby', 'modalProductTitle');
+        this.modal.setAttribute('aria-hidden', 'false');
+        this.modal.inert = false;
         document.body.style.overflow = 'hidden';
-        
-        // Load related products
-        this.loadRelatedProducts(product);
+        document.getElementById('closeProductModal')?.focus();
     }
 
     /**
@@ -298,18 +189,18 @@ export class ProductDetailsManager {
         const increaseBtn = document.getElementById('increaseQty');
         
         decreaseBtn?.addEventListener('click', () => {
-            const current = parseInt(qtyInput.value);
+            const current = Number.parseInt(qtyInput.value, 10) || 1;
             if (current > 1) qtyInput.value = current - 1;
         });
         
         increaseBtn?.addEventListener('click', () => {
-            const current = parseInt(qtyInput.value);
-            if (current < 99) qtyInput.value = current + 1;
+            const current = Number.parseInt(qtyInput.value, 10) || 1;
+            if (current < this.config.cart.maxQuantityPerItem) qtyInput.value = current + 1;
         });
         
         // Add to cart from modal
         document.getElementById('modalAddToCart')?.addEventListener('click', () => {
-            const quantity = parseInt(qtyInput.value);
+            const quantity = Number.parseInt(qtyInput.value, 10);
             this.addToCartFromModal(product, quantity);
         });
         
@@ -325,86 +216,47 @@ export class ProductDetailsManager {
     }
 
     /**
-     * Load related products
-     */
-    loadRelatedProducts(currentProduct) {
-        const relatedContainer = document.getElementById('relatedProducts');
-        if (!relatedContainer) return;
-
-        // Get all products except current
-        const allProducts = Array.from(document.querySelectorAll('.product-card')).slice(0, 4);
-        
-        relatedContainer.innerHTML = allProducts.map(card => {
-            const button = card.querySelector('.add-to-cart');
-            const img = card.querySelector('img');
-            const title = card.querySelector('.product-info h3');
-            const price = card.querySelector('.text-primary');
-            
-            if (!button || button.dataset.productId === currentProduct.id) return '';
-            
-            return `
-                <div class="bg-white rounded-xl overflow-hidden shadow-sm hover:shadow-lg transition cursor-pointer" data-product-id="${button.dataset.productId}">
-                    <div class="aspect-square overflow-hidden">
-                        <img src="${button.dataset.productImage}" alt="${button.dataset.productName}" class="w-full h-full object-cover hover:scale-110 transition-transform duration-300">
-                    </div>
-                    <div class="p-3">
-                        <h4 class="font-semibold text-sm mb-2 line-clamp-2">${button.dataset.productName}</h4>
-                        <p class="text-primary font-bold">${this.formatPrice(parseInt(button.dataset.productPrice))}</p>
-                    </div>
-                </div>
-            `;
-        }).filter(Boolean).join('');
-        
-        // Add click handlers to related products
-        relatedContainer.querySelectorAll('[data-product-id]').forEach(card => {
-            card.addEventListener('click', () => {
-                const productId = card.dataset.productId;
-                const originalCard = document.querySelector(`[data-product-id="${productId}"]`);
-                const button = originalCard?.querySelector('.add-to-cart');
-                if (button) {
-                    this.showProductDetails({
-                        id: button.dataset.productId,
-                        name: button.dataset.productName,
-                        price: parseInt(button.dataset.productPrice),
-                        image: button.dataset.productImage,
-                        description: originalCard.querySelector('.product-info p')?.textContent || '',
-                        badge: originalCard.querySelector('[class*="bg-"]')?.textContent?.trim() || ''
-                    });
-                }
-            });
-        });
-    }
-
-    /**
      * Add to cart from modal with quantity
      */
     addToCartFromModal(product, quantity) {
-        const event = new CustomEvent('addToCart', {
+        if (!Number.isInteger(quantity) || quantity < 1 || quantity > this.config.cart.maxQuantityPerItem) {
+            this.showNotification('error', `Số lượng phải từ 1 đến ${this.config.cart.maxQuantityPerItem}.`);
+            return;
+        }
+
+        document.dispatchEvent(new CustomEvent('addToCart', {
             detail: { ...product, quantity }
-        });
-        document.dispatchEvent(event);
-        
-        this.showNotification('success', `Đã thêm ${quantity}kg vào giỏ hàng!`);
+        }));
+        this.closeModal();
     }
 
     /**
      * Toggle wishlist
      */
     toggleWishlist(product) {
-        const wishlist = JSON.parse(localStorage.getItem('wishlist') || '[]');
-        const exists = wishlist.find(p => p.id === product.id);
-        
-        if (exists) {
-            const filtered = wishlist.filter(p => p.id !== product.id);
-            localStorage.setItem('wishlist', JSON.stringify(filtered));
-            this.showNotification('info', 'Đã xóa khỏi yêu thích');
-            document.getElementById('addToWishlist')?.classList.remove('bg-red-50', 'border-red-500', 'text-red-600');
-        } else {
-            wishlist.push(product);
-            localStorage.setItem('wishlist', JSON.stringify(wishlist));
-            this.showNotification('success', 'Đã thêm vào yêu thích!');
-            document.getElementById('addToWishlist')?.classList.add('bg-red-50', 'border-red-500', 'text-red-600');
+        let wishlist;
+        try {
+            const stored = JSON.parse(localStorage.getItem('wishlist') || '[]');
+            wishlist = Array.isArray(stored) ? stored.filter((item) => typeof item?.id === 'string') : [];
+        } catch {
+            wishlist = [];
         }
+        const exists = wishlist.some(p => p.id === product.id);
+        
+        const nextWishlist = exists
+            ? wishlist.filter(p => p.id !== product.id)
+            : [...wishlist, product];
+        try {
+            localStorage.setItem('wishlist', JSON.stringify(nextWishlist));
+        } catch {
+            this.showNotification('error', 'Không thể lưu danh sách yêu thích trong trình duyệt này.');
+            return;
+        }
+
+        this.showNotification(exists ? 'info' : 'success', exists ? 'Đã xóa khỏi yêu thích' : 'Đã thêm vào yêu thích!');
+        document.getElementById('addToWishlist')?.classList.toggle('bg-red-50', !exists);
+        document.getElementById('addToWishlist')?.classList.toggle('border-red-500', !exists);
+        document.getElementById('addToWishlist')?.classList.toggle('text-red-600', !exists);
         
         // Dispatch event
         document.dispatchEvent(new CustomEvent('wishlistUpdated'));
@@ -414,24 +266,32 @@ export class ProductDetailsManager {
      * Toggle compare
      */
     toggleCompare(product) {
-        const compare = JSON.parse(localStorage.getItem('compare') || '[]');
-        const exists = compare.find(p => p.id === product.id);
-        
-        if (exists) {
-            const filtered = compare.filter(p => p.id !== product.id);
-            localStorage.setItem('compare', JSON.stringify(filtered));
-            this.showNotification('info', 'Đã xóa khỏi so sánh');
-            document.getElementById('addToCompare')?.classList.remove('bg-blue-50', 'border-blue-500', 'text-blue-600');
-        } else {
-            if (compare.length >= 3) {
-                this.showNotification('error', 'Chỉ có thể so sánh tối đa 3 sản phẩm');
-                return;
-            }
-            compare.push(product);
-            localStorage.setItem('compare', JSON.stringify(compare));
-            this.showNotification('success', 'Đã thêm vào so sánh!');
-            document.getElementById('addToCompare')?.classList.add('bg-blue-50', 'border-blue-500', 'text-blue-600');
+        let compare;
+        try {
+            const stored = JSON.parse(localStorage.getItem('compare') || '[]');
+            compare = Array.isArray(stored) ? stored.filter((item) => typeof item?.id === 'string') : [];
+        } catch {
+            compare = [];
         }
+        const exists = compare.some(p => p.id === product.id);
+        
+        if (!exists && compare.length >= 3) {
+            this.showNotification('error', 'Chỉ có thể so sánh tối đa 3 sản phẩm');
+            return;
+        }
+
+        const nextCompare = exists ? compare.filter(p => p.id !== product.id) : [...compare, product];
+        try {
+            localStorage.setItem('compare', JSON.stringify(nextCompare));
+        } catch {
+            this.showNotification('error', 'Không thể lưu danh sách so sánh trong trình duyệt này.');
+            return;
+        }
+
+        this.showNotification(exists ? 'info' : 'success', exists ? 'Đã xóa khỏi so sánh' : 'Đã thêm vào so sánh!');
+        document.getElementById('addToCompare')?.classList.toggle('bg-blue-50', !exists);
+        document.getElementById('addToCompare')?.classList.toggle('border-blue-500', !exists);
+        document.getElementById('addToCompare')?.classList.toggle('text-blue-600', !exists);
         
         // Dispatch event
         document.dispatchEvent(new CustomEvent('compareUpdated'));
@@ -442,39 +302,48 @@ export class ProductDetailsManager {
      */
     closeModal() {
         this.modal?.classList.add('hidden');
+        this.modal?.setAttribute('aria-hidden', 'true');
+        if (this.modal) this.modal.inert = true;
         document.body.style.overflow = '';
         this.currentProduct = null;
+        this.returnFocusTarget?.focus();
+        this.returnFocusTarget = null;
     }
 
-    /**
-     * Render star rating
-     */
-    renderStars(rating) {
-        const fullStars = Math.floor(rating);
-        const halfStar = rating % 1 >= 0.5;
-        const emptyStars = 5 - fullStars - (halfStar ? 1 : 0);
-        
-        let html = '';
-        for (let i = 0; i < fullStars; i++) {
-            html += '<svg class="w-5 h-5 text-yellow-400" fill="currentColor" viewBox="0 0 20 20"><path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z"/></svg>';
+    trapModalFocus(event) {
+        const focusable = Array.from(this.modal.querySelectorAll(
+            'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+        )).filter((node) => node.getClientRects().length > 0);
+        if (!focusable.length) {
+            event.preventDefault();
+            this.modal.focus();
+            return;
         }
-        if (halfStar) {
-            html += '<svg class="w-5 h-5 text-yellow-400" fill="currentColor" viewBox="0 0 20 20"><path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z" opacity="0.5"/></svg>';
+
+        const first = focusable[0];
+        const last = focusable[focusable.length - 1];
+        if (event.shiftKey && document.activeElement === first) {
+            event.preventDefault();
+            last.focus();
+        } else if (!event.shiftKey && document.activeElement === last) {
+            event.preventDefault();
+            first.focus();
         }
-        for (let i = 0; i < emptyStars; i++) {
-            html += '<svg class="w-5 h-5 text-gray-300" fill="currentColor" viewBox="0 0 20 20"><path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z"/></svg>';
-        }
-        return html;
     }
+
+
 
     /**
      * Format price
      */
     formatPrice(price) {
-        return new Intl.NumberFormat('vi-VN', {
-            style: 'currency',
-            currency: 'VND'
-        }).format(price);
+        return formatDisplayMoney(price);
+    }
+
+    refreshDisplayedPrice() {
+        if (this.currentProduct && !this.modal?.classList.contains('hidden')) {
+            this.showProductDetails(this.currentProduct);
+        }
     }
 
     /**

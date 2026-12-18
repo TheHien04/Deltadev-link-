@@ -84,7 +84,7 @@ class AnimationManager {
                 }, 200);
             });
         } catch (error) {
-            console.error('[AnimationManager] AOS initialization failed:', error);
+            logger.error('[AnimationManager] AOS initialization failed:', error);
         }
     }
 
@@ -92,8 +92,12 @@ class AnimationManager {
      * Initialize GSAP animations
      */
     initGSAP() {
+        if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
+            logger.info('[AnimationManager]', 'Skipping GSAP because reduced motion is enabled');
+            return;
+        }
         if (!window.gsap) {
-            console.warn('[AnimationManager] GSAP not loaded');
+            logger.warn('[AnimationManager] GSAP not loaded');
             return;
         }
 
@@ -115,9 +119,9 @@ class AnimationManager {
             this.setupFloatingElements(gsap);
 
             this.gsapInitialized = true;
-            console.log('[AnimationManager] GSAP initialized');
+            logger.info('[AnimationManager] GSAP initialized');
         } catch (error) {
-            console.error('[AnimationManager] GSAP initialization failed:', error);
+            logger.error('[AnimationManager] GSAP initialization failed:', error);
         }
     }
 
@@ -198,7 +202,7 @@ class AnimationManager {
      */
     animate(element, animation) {
         if (!this.gsapInitialized || !window.gsap) {
-            console.warn('[AnimationManager] GSAP not initialized');
+            logger.warn('[AnimationManager] GSAP not initialized');
             return;
         }
 
@@ -217,7 +221,7 @@ class AnimationManager {
      */
     stagger(elements, animation, stagger = 0.1) {
         if (!this.gsapInitialized || !window.gsap) {
-            console.warn('[AnimationManager] GSAP not initialized');
+            logger.warn('[AnimationManager] GSAP not initialized');
             return;
         }
 

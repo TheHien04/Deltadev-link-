@@ -4,6 +4,14 @@
  * @module managers/ProductSearchManager
  */
 
+import logger from '../utils/logger.js';
+import { escapeHtml } from '../utils/security.js';
+import {
+  displayAmountFromVnd,
+  displayAmountToVnd,
+  formatDisplayMoney
+} from '../services/CurrencyService.js';
+
 export class ProductSearchManager {
     constructor(appState, config) {
         this.appState = appState;
@@ -13,6 +21,8 @@ export class ProductSearchManager {
         this.searchInput = null;
         this.searchResults = null;
         this.categoryFilter = null;
+        this.categoryButtons = [];
+        this.activeCategory = 'all';
         this.sortFilter = null;
         this.resultsCount = null;
         this.priceFilterBtn = null;
@@ -28,12 +38,13 @@ export class ProductSearchManager {
      * Initialize search manager
      */
     init() {
-        console.log('[ProductSearchManager] Initializing...');
+        logger.info('[ProductSearchManager] Initializing...');
         
         // Get DOM elements
         this.searchInput = document.getElementById('productSearch');
         this.searchResults = document.getElementById('searchResults');
         this.categoryFilter = document.getElementById('categoryFilter');
+        this.categoryButtons = Array.from(document.querySelectorAll('[data-category-filter]'));
         this.sortFilter = document.getElementById('sortFilter');
         this.resultsCount = document.getElementById('resultsCount');
         this.priceFilterBtn = document.getElementById('priceFilterBtn');
@@ -43,17 +54,22 @@ export class ProductSearchManager {
         this.priceRange = document.getElementById('priceRange');
         
         if (!this.searchInput) {
-            console.warn('[ProductSearchManager] Search elements not found');
+            logger.warn('[ProductSearchManager] Search elements not found');
             return;
         }
         
         // Extract products from DOM
         this.extractProducts();
+        this.updateCategoryButtons();
         
         // Attach event listeners
         this.attachEventListeners();
+        document.addEventListener('languageChanged', () => this.updateProductDisplay());
+        document.addEventListener('currencyChanged', () => this.refreshSearchPrices());
+        document.addEventListener('exchangeRatesUpdated', () => this.refreshSearchPrices());
+        this.syncPriceFilterInputs();
         
-        console.log('[ProductSearchManager] Initialized successfully with', this.products.length, 'products');
+        logger.info('[ProductSearchManager] Initialized successfully with', this.products.length, 'products');
     }
 
     /**
@@ -67,7 +83,7 @@ export class ProductSearchManager {
             const titleEl = card.querySelector('.product-info h3');
             const descEl = card.querySelector('.product-info p');
             const priceEl = card.querySelector('.product-info .text-primary');
-            const badgeEl = card.querySelector('.badge, [class*="bg-"]');
+            const badgeEl = card.querySelector('.product-badge');
             const imgEl = card.querySelector('img');
             
             if (button && titleEl) {
@@ -79,6 +95,7 @@ export class ProductSearchManager {
                     description: descEl ? descEl.textContent.trim() : '',
                     price: parseInt(button.dataset.productPrice),
                     image: button.dataset.productImage,
+                    category: button.dataset.productCategory || '',
                     badge: badgeEl ? badgeEl.textContent.trim() : '',
                     element: card
                 };
@@ -101,7 +118,7 @@ export class ProductSearchManager {
                 this.search(query);
             } else {
                 this.hideSearchResults();
-                this.showAllProducts();
+                this.applyFilters();
             }
         });
         
@@ -115,9 +132,22 @@ export class ProductSearchManager {
         // Category filter
         if (this.categoryFilter) {
             this.categoryFilter.addEventListener('change', () => {
+                this.activeCategory = this.categoryFilter.value;
+                this.updateCategoryButtons();
                 this.applyFilters();
             });
         }
+
+        this.categoryButtons.forEach((button) => {
+            button.addEventListener('click', () => {
+                this.activeCategory = button.dataset.categoryFilter || 'all';
+                if (this.categoryFilter) this.categoryFilter.value = this.activeCategory;
+                if (this.searchInput) this.searchInput.value = '';
+                this.hideSearchResults();
+                this.updateCategoryButtons();
+                this.applyFilters();
+            });
+        });
         
         // Sort filter
         if (this.sortFilter) {
@@ -137,20 +167,21 @@ export class ProductSearchManager {
         // Price range slider
         if (this.priceRange) {
             this.priceRange.addEventListener('input', (e) => {
-                this.maxPriceInput.value = e.target.value;
+                this.maxPrice = Number(e.target.value) || 500000;
+                this.maxPriceInput.value = this.getDisplayFilterValue(this.maxPrice);
             });
         }
         
         // Price inputs
         if (this.minPriceInput) {
             this.minPriceInput.addEventListener('change', (e) => {
-                this.minPrice = parseInt(e.target.value) || 50000;
+                this.minPrice = Math.round(displayAmountToVnd(Number(e.target.value))) || 50000;
             });
         }
         
         if (this.maxPriceInput) {
             this.maxPriceInput.addEventListener('change', (e) => {
-                this.maxPrice = parseInt(e.target.value) || 500000;
+                this.maxPrice = Math.round(displayAmountToVnd(Number(e.target.value))) || 500000;
                 if (this.priceRange) {
                     this.priceRange.value = this.maxPrice;
                 }
@@ -159,8 +190,9 @@ export class ProductSearchManager {
         
         // Apply price filter button
         document.getElementById('applyPriceFilter')?.addEventListener('click', () => {
-            this.minPrice = parseInt(this.minPriceInput.value) || 50000;
-            this.maxPrice = parseInt(this.maxPriceInput.value) || 500000;
+            this.minPrice = Math.round(displayAmountToVnd(Number(this.minPriceInput.value))) || 50000;
+            this.maxPrice = Math.round(displayAmountToVnd(Number(this.maxPriceInput.value))) || 500000;
+            if (this.priceRange) this.priceRange.value = this.maxPrice;
             this.applyFilters();
             this.priceFilterDropdown.classList.add('hidden');
         });
@@ -169,8 +201,7 @@ export class ProductSearchManager {
         document.getElementById('clearPriceFilter')?.addEventListener('click', () => {
             this.minPrice = 50000;
             this.maxPrice = 500000;
-            if (this.minPriceInput) this.minPriceInput.value = 50000;
-            if (this.maxPriceInput) this.maxPriceInput.value = 500000;
+            this.syncPriceFilterInputs();
             if (this.priceRange) this.priceRange.value = 500000;
             this.applyFilters();
         });
@@ -188,12 +219,29 @@ export class ProductSearchManager {
      */
     search(query) {
         const lowerQuery = query.toLowerCase();
-        const results = this.products.filter(product => {
+        let results = this.products.filter(product => {
             return product.nameEn.toLowerCase().includes(lowerQuery) ||
                    product.nameVi.toLowerCase().includes(lowerQuery) ||
                    product.description.toLowerCase().includes(lowerQuery) ||
                    product.badge.toLowerCase().includes(lowerQuery);
         });
+
+        const category = this.categoryFilter ? this.categoryFilter.value : this.activeCategory;
+        results = results.filter((product) =>
+            (category === 'all' || product.category === category) &&
+            product.price >= this.minPrice && product.price <= this.maxPrice
+        );
+
+        if (this.sortFilter && this.sortFilter.value !== 'default') {
+            const sort = this.sortFilter.value;
+            results.sort((a, b) => {
+                if (sort === 'price-asc') return a.price - b.price;
+                if (sort === 'price-desc') return b.price - a.price;
+                if (sort === 'name-asc') return a.name.localeCompare(b.name);
+                if (sort === 'name-desc') return b.name.localeCompare(a.name);
+                return 0;
+            });
+        }
         
         this.showSearchResults(results, query);
         this.filterProductsBySearch(results);
@@ -215,13 +263,13 @@ export class ProductSearchManager {
             `;
         } else {
             this.searchResults.innerHTML = results.slice(0, 5).map(product => `
-                <div class="search-result-item flex items-center gap-3 p-3 hover:bg-gray-50 cursor-pointer transition-colors" data-product-id="${product.id}">
-                    <img src="${product.image}" alt="${product.name}" class="w-12 h-12 object-cover rounded-lg">
+                <div class="search-result-item flex items-center gap-3 p-3 hover:bg-gray-50 cursor-pointer transition-colors" data-product-id="${escapeHtml(product.id)}">
+                    <img src="${escapeHtml(product.image)}" alt="${escapeHtml(document.documentElement.lang === 'en' ? product.nameEn : product.nameVi)}" class="w-12 h-12 object-cover rounded-lg">
                     <div class="flex-1">
-                        <p class="font-semibold text-gray-800">${this.highlightQuery(product.name, query)}</p>
+                        <p class="font-semibold text-gray-800">${this.highlightQuery(document.documentElement.lang === 'en' ? product.nameEn : product.nameVi, query)}</p>
                         <p class="text-sm text-gray-500">${this.formatPrice(product.price)}</p>
                     </div>
-                    ${product.badge ? `<span class="text-xs px-2 py-1 bg-primary/10 text-primary rounded">${product.badge}</span>` : ''}
+                    ${product.badge ? `<span class="text-xs px-2 py-1 bg-primary/10 text-primary rounded">${escapeHtml(product.badge)}</span>` : ''}
                 </div>
             `).join('');
             
@@ -229,9 +277,10 @@ export class ProductSearchManager {
             this.searchResults.querySelectorAll('.search-result-item').forEach(item => {
                 item.addEventListener('click', () => {
                     const productId = item.dataset.productId;
-                    this.scrollToProduct(productId);
-                    this.hideSearchResults();
                     this.searchInput.value = '';
+                    this.hideSearchResults();
+                    this.applyFilters();
+                    this.scrollToProduct(productId);
                 });
             });
         }
@@ -260,7 +309,7 @@ export class ProductSearchManager {
      * Apply filters (category + sort + price)
      */
     applyFilters() {
-        const category = this.categoryFilter ? this.categoryFilter.value : 'all';
+        const category = this.categoryFilter ? this.categoryFilter.value : this.activeCategory;
         const sort = this.sortFilter ? this.sortFilter.value : 'default';
         
         // Filter by category and price
@@ -273,25 +322,7 @@ export class ProductSearchManager {
         
         // Apply category filter
         if (category !== 'all') {
-            filtered = filtered.filter(product => {
-                const badge = product.badge.toLowerCase();
-                const name = product.nameEn.toLowerCase();
-                
-                switch(category) {
-                    case 'bestseller':
-                        return badge.includes('best') || badge.includes('popular');
-                    case 'new':
-                        return badge.includes('new');
-                    case 'premium':
-                        return badge.includes('premium') || name.includes('premium');
-                    case 'organic':
-                        return badge.includes('organic') || name.includes('organic');
-                    case 'gift':
-                        return badge.includes('gift') || name.includes('box') || name.includes('pack');
-                    default:
-                        return true;
-                }
-            });
+            filtered = filtered.filter(product => product.category === category);
         }
         
         // Sort products
@@ -313,6 +344,7 @@ export class ProductSearchManager {
         }
         
         this.filteredProducts = filtered;
+        this.updateCategoryButtons();
         this.updateProductDisplay();
     }
 
@@ -368,11 +400,33 @@ export class ProductSearchManager {
      */
     showAllProducts() {
         this.filteredProducts = [...this.products];
-        this.updateProductDisplay();
-        
         // Reset filters
+        this.activeCategory = 'all';
         if (this.categoryFilter) this.categoryFilter.value = 'all';
         if (this.sortFilter) this.sortFilter.value = 'default';
+        this.minPrice = 50000;
+        this.maxPrice = 500000;
+        if (this.minPriceInput) this.minPriceInput.value = this.minPrice;
+        this.syncPriceFilterInputs();
+        if (this.priceRange) this.priceRange.value = this.maxPrice;
+        this.updateCategoryButtons();
+        this.updateProductDisplay();
+    }
+
+    updateCategoryButtons() {
+        this.categoryButtons.forEach((button) => {
+            const selected = button.dataset.categoryFilter === this.activeCategory;
+            button.classList.toggle('active', selected);
+            button.setAttribute('aria-pressed', String(selected));
+            const count = button.querySelector('[data-category-count]');
+            if (count) {
+                const category = count.dataset.categoryCount;
+                const total = category === 'all'
+                    ? this.products.length
+                    : this.products.filter((product) => product.category === category).length;
+                count.textContent = total;
+            }
+        });
     }
 
     /**
@@ -395,19 +449,42 @@ export class ProductSearchManager {
      * Highlight search query in text
      */
     highlightQuery(text, query) {
-        if (!query) return text;
-        const regex = new RegExp(`(${query})`, 'gi');
-        return text.replace(regex, '<mark class="bg-yellow-200 px-1">$1</mark>');
+        const safeText = escapeHtml(text);
+        if (!query) return safeText;
+        const safeQuery = String(query).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        const regex = new RegExp(`(${safeQuery})`, 'gi');
+        return safeText.replace(regex, '<mark class="bg-yellow-200 px-1">$1</mark>');
     }
 
     /**
      * Format price
      */
     formatPrice(price) {
-        return new Intl.NumberFormat('vi-VN', {
-            style: 'currency',
-            currency: 'VND'
-        }).format(price);
+        return formatDisplayMoney(price);
+    }
+
+    refreshSearchPrices() {
+        this.syncPriceFilterInputs();
+        if (this.searchResults && !this.searchResults.classList.contains('hidden') && this.searchInput?.value.trim()) {
+            this.search(this.searchInput.value.trim());
+        }
+    }
+
+    getDisplayFilterValue(vndAmount) {
+        const value = displayAmountFromVnd(vndAmount);
+        return String(Math.round(value * 100) / 100);
+    }
+
+    syncPriceFilterInputs() {
+        if (this.minPriceInput) {
+            this.minPriceInput.value = this.getDisplayFilterValue(this.minPrice);
+            this.minPriceInput.placeholder = formatDisplayMoney(50000);
+        }
+        if (this.maxPriceInput) {
+            this.maxPriceInput.value = this.getDisplayFilterValue(this.maxPrice);
+            this.maxPriceInput.placeholder = formatDisplayMoney(500000);
+        }
+        if (this.priceRange) this.priceRange.value = this.maxPrice;
     }
 }
 

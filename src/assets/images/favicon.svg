@@ -1,4 +1,11 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
-  <circle cx="256" cy="256" r="240" fill="#C41E3A"/>
-  <path d="M190 150 Q256 250 322 150 Q360 230 256 360 Q152 230 190 150" fill="#fff"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-label="DeltaDev Link buffalo mark">
+  <rect x="4" y="4" width="120" height="120" rx="38" fill="#A82135"/>
+  <path d="M41 48C27 43 18 30 22 20c3-8 14-7 22 1 5 5 9 13 15 17M87 48c14-5 23-18 19-28-3-8-14-7-22 1-5 5-9 13-15 17" fill="none" stroke="#E8BC73" stroke-linecap="round" stroke-width="7"/>
+  <path d="M31 57c2-11 11-19 21-21 8-7 18-7 26 0 10 2 19 10 21 21l-4 21c-3 15-15 25-30 25S38 93 35 78z" fill="#8A5A3B"/>
+  <path d="M32 59c-10-7-17-5-18 2-1 8 7 13 20 13m62-15c10-7 17-5 18 2 1 8-7 13-20 13" fill="#8A5A3B" stroke="#8A5A3B" stroke-linejoin="round" stroke-width="5"/>
+  <path d="M46 64c4-4 9-4 13 0m10 0c4-4 9-4 13 0" fill="none" stroke="#2A211B" stroke-linecap="round" stroke-width="4"/>
+  <ellipse cx="64" cy="77" rx="23" ry="17" fill="#F4E8D8"/>
+  <ellipse cx="57" cy="77" rx="3" ry="4" fill="#3A2820"/>
+  <ellipse cx="71" cy="77" rx="3" ry="4" fill="#3A2820"/>
+  <path d="M36 91c10 8 46 8 56 0l-3 10c-12 10-38 10-50 0z" fill="#A82135"/>
 </svg>

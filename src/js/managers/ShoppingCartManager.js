@@ -4,6 +4,11 @@
  * @module managers/ShoppingCartManager
  */
 
+import logger from '../utils/logger.js';
+import { formatDisplayMoney } from '../services/CurrencyService.js';
+import { escapeHtml } from '../utils/security.js';
+import CartCheckoutManager from './CartCheckoutManager.js';
+
 export class ShoppingCartManager {
     constructor(appState, config) {
         this.appState = appState;
@@ -12,15 +17,32 @@ export class ShoppingCartManager {
         this.cartElement = null;
         this.cartBadge = null;
         this.cartPanel = null;
-        this.appliedVoucher = null;
         this.currentLanguage = 'vi';
+        this.checkoutManager = new CartCheckoutManager({
+            getCart: () => this.cart,
+            getLanguage: () => this.currentLanguage,
+            config: this.config,
+            formatPrice: (price) => this.formatPrice(price),
+            removeOrderedItems: (orderedItems) => {
+                const orderedQuantities = new Map(orderedItems.map(({ productId, quantity }) => [productId, quantity]));
+                this.cart = this.cart
+                    .map((item) => ({
+                        ...item,
+                        quantity: item.quantity - (orderedQuantities.get(item.id) || 0)
+                    }))
+                    .filter((item) => item.quantity > 0);
+                this.appState.setState({ cart: this.cart });
+                this.updateCartUI();
+            },
+            onFinish: () => this.updateCartSummary()
+        });
     }
 
     /**
      * Initialize shopping cart
      */
     init() {
-        console.log('[ShoppingCartManager] Initializing...');
+        logger.info('[ShoppingCartManager] Initializing...');
         
         // Load language
         this.currentLanguage = this.appState.get('currentLanguage') || 'vi';
@@ -28,8 +50,11 @@ export class ShoppingCartManager {
         // Listen for language changes
         document.addEventListener('languageChanged', (e) => {
             this.currentLanguage = e.detail.language;
-            this.updateCartSummary(); // Refresh hints and messages
+            this.updateCartLanguage();
+            this.updateCartSummary();
         });
+        document.addEventListener('currencyChanged', () => this.updateCartUI());
+        document.addEventListener('exchangeRatesUpdated', () => this.updateCartUI());
         
         // Load cart from localStorage
         this.loadCart();
@@ -46,36 +71,57 @@ export class ShoppingCartManager {
             this.updateCartUI();
             this.saveCart();
         });
+        this.updateCartLanguage();
+        this.updateCartUI();
         
-        console.log('[ShoppingCartManager] Initialized successfully');
+        logger.info('[ShoppingCartManager] Initialized successfully');
     }
 
     /**
      * Create cart UI elements
      */
     createCartUI() {
-        // Create floating cart button
-        const cartButton = document.createElement('button');
-        cartButton.id = 'cartButton';
-        cartButton.className = 'fixed bottom-6 left-6 w-14 h-14 bg-primary text-white rounded-full shadow-lg hover:bg-primary-dark transition-all transform hover:scale-110 z-50 flex items-center justify-center';
-        cartButton.innerHTML = `
-            <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 3h2l.4 2M7 13h10l4-8H5.4M7 13L5.4 5M7 13l-2.293 2.293c-.63.63-.184 1.707.707 1.707H17m0 0a2 2 0 100 4 2 2 0 000-4zm-8 2a2 2 0 11-4 0 2 2 0 014 0z"/>
-            </svg>
-            <span id="cartBadge" class="absolute -top-2 -right-2 bg-red-500 text-white text-xs font-bold rounded-full w-6 h-6 flex items-center justify-center hidden">0</span>
-        `;
-        document.body.appendChild(cartButton);
+        // Reuse the header cart control when the storefront provides one.
+        let cartButton = document.querySelector('[data-cart-button]');
+        if (!cartButton) {
+            cartButton = document.createElement('button');
+            cartButton.id = 'cartButton';
+            cartButton.className = 'fixed bottom-6 left-6 w-14 h-14 bg-primary text-white rounded-full shadow-lg hover:bg-primary-dark transition-all transform hover:scale-110 z-50 flex items-center justify-center';
+            cartButton.type = 'button';
+            cartButton.innerHTML = `
+                <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 3h2l.4 2M7 13h10l4-8H5.4M7 13L5.4 5M7 13l-2.293 2.293c-.63.63-.184 1.707.707 1.707H17m0 0a2 2 0 100 4 2 2 0 000-4zm-8 2a2 2 0 11-4 0 2 2 0 014 0z"/>
+                </svg>
+            `;
+            document.body.appendChild(cartButton);
+        }
+        cartButton.setAttribute('aria-controls', 'cartPanel');
+        cartButton.setAttribute('aria-expanded', 'false');
+        cartButton.setAttribute('aria-label', this.currentLanguage === 'vi' ? 'Mở giỏ hàng' : 'Open shopping cart');
+        let badge = cartButton.querySelector('#cartBadge');
+        if (!badge) {
+            badge = document.createElement('span');
+            badge.id = 'cartBadge';
+            badge.className = 'absolute -top-2 -right-2 bg-red-500 text-white text-xs font-bold rounded-full w-6 h-6 flex items-center justify-center hidden';
+            badge.textContent = '0';
+            cartButton.appendChild(badge);
+        }
         this.cartElement = cartButton;
-        this.cartBadge = document.getElementById('cartBadge');
+        this.cartBadge = badge;
 
         // Create cart panel
         const cartPanel = document.createElement('div');
         cartPanel.id = 'cartPanel';
         cartPanel.className = 'fixed top-0 right-0 h-full w-full md:w-96 bg-white shadow-2xl transform translate-x-full transition-transform duration-300 z-50 overflow-hidden flex flex-col';
+        cartPanel.setAttribute('role', 'dialog');
+        cartPanel.setAttribute('aria-modal', 'true');
+        cartPanel.setAttribute('aria-labelledby', 'cartTitle');
+        cartPanel.setAttribute('aria-hidden', 'true');
+        cartPanel.inert = true;
         cartPanel.innerHTML = `
             <div class="bg-primary text-white p-6 flex justify-between items-center">
-                <h3 class="text-xl font-bold" data-en="Shopping Cart" data-vi="Giỏ Hàng">Shopping Cart</h3>
-                <button id="closeCart" class="text-white hover:text-gray-200 transition">
+                <h3 id="cartTitle" class="text-xl font-bold" data-en="Shopping Cart" data-vi="Giỏ hàng">Shopping Cart</h3>
+                <button type="button" id="closeCart" class="text-white hover:text-gray-200 transition" aria-label="Close cart">
                     <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
                     </svg>
@@ -90,45 +136,32 @@ export class ShoppingCartManager {
                     <p class="text-gray-500" data-en="Your cart is empty" data-vi="Giỏ hàng trống">Your cart is empty</p>
                 </div>
                 <div id="cartItems" class="space-y-4"></div>
+                <form id="cartCheckoutForm" class="mt-6 space-y-3 border-t pt-5">
+                    <h4 class="font-bold text-gray-800" data-en="Delivery details" data-vi="Thông tin giao hàng">Thông tin giao hàng</h4>
+                    <label class="block text-sm font-medium text-gray-700"><span data-en="Full name *" data-vi="Họ tên *">Họ tên *</span><input name="customerName" required maxlength="80" autocomplete="name" class="mt-1 w-full rounded-lg border border-gray-300 px-3 py-2"></label>
+                    <label class="block text-sm font-medium text-gray-700"><span data-en="Phone *" data-vi="Số điện thoại *">Số điện thoại *</span><input name="phone" type="tel" required autocomplete="tel" inputmode="tel" pattern="^(0|\\+84)(3|5|7|8|9)[0-9]{8}$" class="mt-1 w-full rounded-lg border border-gray-300 px-3 py-2"></label>
+                    <label class="block text-sm font-medium text-gray-700"><span data-en="Delivery address *" data-vi="Địa chỉ nhận hàng *">Địa chỉ nhận hàng *</span><textarea name="address" required minlength="8" maxlength="240" autocomplete="street-address" rows="2" class="mt-1 w-full rounded-lg border border-gray-300 px-3 py-2"></textarea></label>
+                    <label class="block text-sm font-medium text-gray-700"><span data-en="Preferred payment method" data-vi="Hình thức thanh toán mong muốn">Hình thức thanh toán mong muốn</span><select name="paymentMethod" class="mt-1 w-full rounded-lg border border-gray-300 px-3 py-2"><option value="COD" data-en="Cash on delivery (COD)" data-vi="Thanh toán khi nhận hàng (COD)">Thanh toán khi nhận hàng (COD)</option><option value="bank_transfer" data-en="Bank transfer" data-vi="Chuyển khoản">Chuyển khoản</option><option value="momo" data-en="MoMo" data-vi="MoMo">MoMo</option><option value="zalopay" data-en="ZaloPay" data-vi="ZaloPay">ZaloPay</option><option value="vnpay" data-en="VNPay" data-vi="VNPay">VNPay</option></select></label>
+                    <div class="space-y-1">
+                        <label class="flex items-start gap-3 text-sm leading-6 text-gray-700"><input id="cartPrivacyConsent" name="privacyConsent" type="checkbox" required aria-describedby="cartPrivacyConsentHelp" class="mt-1 h-4 w-4 flex-none accent-primary"><span id="cartPrivacyConsentHelp" data-en="I agree that the shop stores these details to process this order request." data-vi="Tui đồng ý để shop lưu thông tin này nhằm xử lý yêu cầu đặt hàng.">Tui đồng ý để shop lưu thông tin này nhằm xử lý yêu cầu đặt hàng.</span></label>
+                        <a href="/privacy-policy.html" class="ml-7 inline-block text-sm font-semibold text-primary underline" data-en="Read the privacy notice" data-vi="Đọc thông báo quyền riêng tư">Đọc thông báo quyền riêng tư</a>
+                    </div>
+                    <p id="cartCheckoutStatus" class="text-sm" role="status" aria-live="polite" hidden></p>
+                </form>
             </div>
             
             <div class="border-t p-6 bg-gray-50">
-                <!-- Voucher input -->
-                <div class="mb-4">
-                    <div class="flex gap-2">
-                        <input type="text" id="voucherInput" placeholder="Nhập mã giảm giá" 
-                               class="flex-1 px-4 py-2 border rounded-lg focus:ring-2 focus:ring-primary focus:border-transparent">
-                        <button id="applyVoucher" class="px-4 py-2 bg-gray-800 text-white rounded-lg hover:bg-gray-900 transition">
-                            <span data-en="Apply" data-vi="Áp dụng">Apply</span>
-                        </button>
-                    </div>
-                    <div id="voucherMessage" class="text-sm mt-2"></div>
-                </div>
-                
-                <!-- Bulk Discount Hint -->
-                <div id="bulkDiscountHint" class="hidden text-sm text-blue-600 bg-blue-50 border border-blue-200 rounded-lg px-3 py-2 mb-4"></div>
-                
-                <!-- Bulk Discount Message -->
-                <div id="bulkDiscountMessage" class="hidden text-sm text-green-600 bg-green-50 border border-green-200 rounded-lg px-3 py-2 mb-4 font-semibold"></div>
-                
                 <!-- Cart summary -->
                 <div class="space-y-2 mb-4">
-                    <div class="flex justify-between text-sm">
-                        <span data-en="Subtotal" data-vi="Tạm tính">Subtotal</span>
-                        <span id="cartSubtotal">0 VNĐ</span>
-                    </div>
-                    <div id="discountRow" class="flex justify-between text-sm text-green-600 hidden">
-                        <span data-en="Discount" data-vi="Giảm giá">Discount</span>
-                        <span id="cartDiscount">0 VNĐ</span>
-                    </div>
                     <div class="flex justify-between text-lg font-bold border-t pt-2">
-                        <span data-en="Total" data-vi="Tổng cộng">Total</span>
-                        <span id="cartTotal" class="text-primary">0 VNĐ</span>
+                        <span data-en="Product subtotal" data-vi="Tạm tính sản phẩm">Product subtotal</span>
+                        <span id="cartTotal" class="text-primary">—</span>
                     </div>
                 </div>
+                <p class="text-xs text-gray-600 mb-4" data-en="Delivery fee and final amount are confirmed by the shop on Zalo." data-vi="Phí giao hàng và tổng tiền cuối sẽ do shop xác nhận qua Zalo.">Delivery fee and final amount are confirmed by the shop on Zalo.</p>
                 
-                <button id="checkoutButton" class="w-full py-3 bg-primary text-white rounded-lg hover:bg-primary-dark transition font-semibold">
-                    <span data-en="Checkout via Zalo" data-vi="Đặt hàng qua Zalo">Checkout via Zalo</span>
+                <button type="submit" form="cartCheckoutForm" id="checkoutButton" class="w-full py-3 bg-primary text-white rounded-lg hover:bg-primary-dark transition font-semibold">
+                    <span data-en="Send order request" data-vi="Gửi yêu cầu đặt hàng">Gửi yêu cầu đặt hàng</span>
                 </button>
             </div>
         `;
@@ -153,29 +186,47 @@ export class ShoppingCartManager {
         document.getElementById('closeCart').addEventListener('click', () => this.closeCart());
         document.getElementById('cartOverlay').addEventListener('click', () => this.closeCart());
 
-        // Apply voucher
-        document.getElementById('applyVoucher').addEventListener('click', () => this.applyVoucher());
-
-        // Checkout
-        document.getElementById('checkoutButton').addEventListener('click', () => this.checkout());
+        // Checkout submits a real order request to the same server API as the contact form.
+        document.getElementById('cartCheckoutForm').addEventListener('submit', (event) => this.checkoutManager.checkout(event));
+        document.addEventListener('keydown', (event) => {
+            if (this.cartPanel?.classList.contains('translate-x-full')) return;
+            const activeDialog = event.target instanceof Element
+                ? event.target.closest('[role="dialog"][aria-modal="true"]')
+                : null;
+            if (activeDialog && activeDialog !== this.cartPanel) return;
+            if (event.key === 'Escape') this.closeCart();
+            if (event.key === 'Tab') this.trapCartFocus(event);
+        });
 
         // Add to cart buttons
         document.addEventListener('click', (e) => {
             if (e.target.closest('.add-to-cart')) {
                 const button = e.target.closest('.add-to-cart');
                 const productId = button.dataset.productId;
-                const productName = button.dataset.productName;
+                const productName = this.currentLanguage === 'en'
+                    ? (button.dataset.productNameEn || button.dataset.productName)
+                    : button.dataset.productName;
+                const productNameEn = button.dataset.productNameEn || productName;
+                const productNameVi = button.dataset.productNameVi || button.dataset.productName;
                 const productPrice = parseInt(button.dataset.productPrice);
                 const productImage = button.dataset.productImage || '';
+                const productUnit = button.dataset.productUnit || 'kg';
                 
                 this.addToCart({
                     id: productId,
                     name: productName,
+                    nameEn: productNameEn,
+                    nameVi: productNameVi,
                     price: productPrice,
                     image: productImage,
+                    unit: productUnit,
                     quantity: 1
                 });
             }
+        });
+
+        document.addEventListener('addToCart', (event) => {
+            if (event.detail) this.addToCart(event.detail);
         });
     }
 
@@ -183,17 +234,24 @@ export class ShoppingCartManager {
      * Add item to cart
      */
     addToCart(product) {
-        const existingItem = this.cart.find(item => item.id === product.id);
+        const quantity = product?.quantity ?? 1;
+        const catalogProduct = this.getCatalogProduct(product?.id);
+        if (!catalogProduct || !Number.isInteger(quantity) || quantity < 1 || quantity > this.config.cart.maxQuantityPerItem) {
+            this.showNotification('error', 'Thông tin sản phẩm không hợp lệ. Vui lòng tải lại trang.');
+            return;
+        }
+
+        const existingItem = this.cart.find(item => item.id === catalogProduct.id);
         
         if (existingItem) {
-            if (existingItem.quantity < this.config.cart.maxQuantityPerItem) {
-                existingItem.quantity += 1;
+            if (existingItem.quantity + quantity <= this.config.cart.maxQuantityPerItem) {
+                existingItem.quantity += quantity;
             } else {
                 this.showNotification('error', `Số lượng tối đa là ${this.config.cart.maxQuantityPerItem}`);
                 return;
             }
         } else {
-            this.cart.push({ ...product, quantity: 1 });
+            this.cart.push({ ...catalogProduct, quantity });
         }
         
         this.appState.setState({ cart: this.cart });
@@ -203,6 +261,25 @@ export class ShoppingCartManager {
         // Animate cart button
         this.cartElement.classList.add('scale-110');
         setTimeout(() => this.cartElement.classList.remove('scale-110'), 300);
+    }
+
+    getCatalogProduct(productId) {
+        const button = Array.from(document.querySelectorAll('.product-card .add-to-cart'))
+            .find((candidate) => candidate.dataset.productId === productId);
+        if (!button) return null;
+
+        const price = Number.parseInt(button.dataset.productPrice, 10);
+        if (!Number.isSafeInteger(price) || price <= 0) return null;
+
+        return {
+            id: button.dataset.productId,
+            name: button.dataset.productName || button.dataset.productNameVi || button.dataset.productNameEn || '',
+            nameEn: button.dataset.productNameEn || button.dataset.productName || '',
+            nameVi: button.dataset.productNameVi || button.dataset.productName || '',
+            price,
+            image: button.dataset.productImage || '',
+            unit: button.dataset.productUnit || 'kg'
+        };
     }
 
     /**
@@ -248,15 +325,15 @@ export class ShoppingCartManager {
             
             cartItemsContainer.innerHTML = this.cart.map(item => `
                 <div class="flex gap-4 border-b pb-4">
-                    ${item.image ? `<img src="${item.image}" alt="${item.name}" class="w-20 h-20 object-cover rounded-lg">` : ''}
+                    ${item.image ? `<img src="${escapeHtml(item.image)}" alt="${escapeHtml(item.name)}" class="w-20 h-20 object-cover rounded-lg">` : ''}
                     <div class="flex-1">
-                        <h4 class="font-semibold text-gray-800">${item.name}</h4>
-                        <p class="text-sm text-primary font-bold">${this.formatPrice(item.price)}</p>
+                        <h4 class="font-semibold text-gray-800">${escapeHtml(this.currentLanguage === 'en' ? (item.nameEn || item.name) : (item.nameVi || item.name))}</h4>
+                        <p class="text-sm text-primary font-bold">${this.formatPrice(item.price)} / ${escapeHtml(item.unit || 'kg')}</p>
                         <div class="flex items-center gap-2 mt-2">
-                            <button class="quantity-btn w-6 h-6 bg-gray-200 rounded hover:bg-gray-300" data-id="${item.id}" data-action="decrease">−</button>
+                            <button type="button" class="quantity-btn w-6 h-6 bg-gray-200 rounded hover:bg-gray-300" data-id="${escapeHtml(item.id)}" data-action="decrease" aria-label="${this.currentLanguage === 'vi' ? 'Giảm số lượng' : 'Decrease quantity'}">−</button>
                             <span class="w-8 text-center font-semibold">${item.quantity}</span>
-                            <button class="quantity-btn w-6 h-6 bg-gray-200 rounded hover:bg-gray-300" data-id="${item.id}" data-action="increase">+</button>
-                            <button class="remove-item ml-auto text-red-500 hover:text-red-700" data-id="${item.id}">
+                            <button type="button" class="quantity-btn w-6 h-6 bg-gray-200 rounded hover:bg-gray-300" data-id="${escapeHtml(item.id)}" data-action="increase" aria-label="${this.currentLanguage === 'vi' ? 'Tăng số lượng' : 'Increase quantity'}">+</button>
+                            <button type="button" class="remove-item ml-auto text-red-500 hover:text-red-700" data-id="${escapeHtml(item.id)}" aria-label="${this.currentLanguage === 'vi' ? 'Xóa sản phẩm' : 'Remove product'}">
                                 <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/>
                                 </svg>
@@ -294,170 +371,21 @@ export class ShoppingCartManager {
      */
     updateCartSummary() {
         const subtotal = this.cart.reduce((sum, item) => sum + (item.price * item.quantity), 0);
-        const totalQuantity = this.cart.reduce((sum, item) => sum + item.quantity, 0);
-        
-        let discount = 0;
-        let bulkDiscount = 0;
-        
-        // Apply bulk discount based on total quantity
-        if (totalQuantity >= 20) {
-            bulkDiscount = subtotal * 0.15; // 15% off for 20kg+
-        } else if (totalQuantity >= 10) {
-            bulkDiscount = subtotal * 0.10; // 10% off for 10kg+
-        } else if (totalQuantity >= 5) {
-            bulkDiscount = subtotal * 0.05; // 5% off for 5kg+
-        }
-        
-        discount += bulkDiscount;
-        
-        // Apply voucher discount
-        if (this.appliedVoucher) {
-            if (this.appliedVoucher.type === 'percentage') {
-                discount += (subtotal - bulkDiscount) * (this.appliedVoucher.discount / 100);
-            } else {
-                discount += this.appliedVoucher.discount;
-            }
-        }
-        
-        const total = subtotal - discount;
-        
-        document.getElementById('cartSubtotal').textContent = this.formatPrice(subtotal);
-        document.getElementById('cartTotal').textContent = this.formatPrice(total);
-        
-        // Show/hide discount row
-        if (discount > 0) {
-            document.getElementById('discountRow').classList.remove('hidden');
-            document.getElementById('cartDiscount').textContent = `- ${this.formatPrice(discount)}`;
-            
-            // Show bulk discount message
-            if (bulkDiscount > 0) {
-                const bulkMsg = document.getElementById('bulkDiscountMessage');
-                if (bulkMsg) {
-                    let discountPercent = 0;
-                    if (totalQuantity >= 20) discountPercent = 15;
-                    else if (totalQuantity >= 10) discountPercent = 10;
-                    else if (totalQuantity >= 5) discountPercent = 5;
-                    
-                    bulkMsg.textContent = this.currentLanguage === 'vi' 
-                        ? `🎉 Giảm ${discountPercent}% mua ${totalQuantity}kg!`
-                        : `🎉 ${discountPercent}% off for ${totalQuantity}kg!`;
-                    bulkMsg.classList.remove('hidden');
-                }
-            }
-        } else {
-            document.getElementById('discountRow').classList.add('hidden');
-        }
-        
-        // Show next bulk discount tier hint
-        this.showBulkDiscountHint(totalQuantity, subtotal);
-    }
-    
-    /**
-     * Show hint for next bulk discount tier
-     */
-    showBulkDiscountHint(totalQuantity, subtotal) {
-        const hintElement = document.getElementById('bulkDiscountHint');
-        if (!hintElement) return;
-        
-        if (totalQuantity < 5) {
-            const needed = 5 - totalQuantity;
-            hintElement.textContent = this.currentLanguage === 'vi'
-                ? `💡 Mua thêm ${needed}kg để được giảm 5%`
-                : `💡 Buy ${needed}kg more for 5% off`;
-            hintElement.classList.remove('hidden');
-        } else if (totalQuantity < 10) {
-            const needed = 10 - totalQuantity;
-            hintElement.textContent = this.currentLanguage === 'vi'
-                ? `💡 Mua thêm ${needed}kg để được giảm 10%`
-                : `💡 Buy ${needed}kg more for 10% off`;
-            hintElement.classList.remove('hidden');
-        } else if (totalQuantity < 20) {
-            const needed = 20 - totalQuantity;
-            hintElement.textContent = this.currentLanguage === 'vi'
-                ? `💡 Mua thêm ${needed}kg để được giảm 15%`
-                : `💡 Buy ${needed}kg more for 15% off`;
-            hintElement.classList.remove('hidden');
-        } else {
-            hintElement.classList.add('hidden');
-        }
+        const totalDisplay = document.getElementById('cartTotal');
+        if (totalDisplay) totalDisplay.textContent = this.cart.length ? this.formatPrice(subtotal) : '—';
+        const checkoutButton = document.getElementById('checkoutButton');
+        if (checkoutButton) checkoutButton.disabled = this.cart.length === 0 || this.checkoutManager.isSubmitting();
     }
 
-    /**
-     * Apply voucher
-     */
-    applyVoucher() {
-        const voucherCode = document.getElementById('voucherInput').value.trim().toUpperCase();
-        const voucherMessage = document.getElementById('voucherMessage');
-        
-        if (!voucherCode) {
-            voucherMessage.className = 'text-sm mt-2 text-red-500';
-            voucherMessage.textContent = 'Vui lòng nhập mã giảm giá';
-            return;
-        }
-        
-        const voucher = this.config.vouchers.find(v => v.code === voucherCode && v.active);
-        
-        if (!voucher) {
-            voucherMessage.className = 'text-sm mt-2 text-red-500';
-            voucherMessage.textContent = 'Mã giảm giá không hợp lệ';
-            return;
-        }
-        
-        const subtotal = this.cart.reduce((sum, item) => sum + (item.price * item.quantity), 0);
-        
-        if (subtotal < voucher.minOrder) {
-            voucherMessage.className = 'text-sm mt-2 text-red-500';
-            voucherMessage.textContent = `Đơn hàng tối thiểu ${this.formatPrice(voucher.minOrder)}`;
-            return;
-        }
-        
-        this.appliedVoucher = voucher;
-        voucherMessage.className = 'text-sm mt-2 text-green-600 font-semibold';
-        voucherMessage.textContent = `✓ Đã áp dụng: ${voucher.description.vi}`;
-        this.updateCartSummary();
-        this.showNotification('success', 'Áp dụng mã thành công!');
-    }
-
-    /**
-     * Checkout via Zalo
-     */
-    checkout() {
-        if (this.cart.length === 0) {
-            this.showNotification('error', 'Giỏ hàng trống!');
-            return;
-        }
-        
-        const subtotal = this.cart.reduce((sum, item) => sum + (item.price * item.quantity), 0);
-        let discount = 0;
-        
-        if (this.appliedVoucher) {
-            if (this.appliedVoucher.type === 'percentage') {
-                discount = subtotal * (this.appliedVoucher.discount / 100);
-            } else {
-                discount = this.appliedVoucher.discount;
-            }
-        }
-        
-        const total = subtotal - discount;
-        
-        // Build order message
-        let message = '🛒 ĐẶT HÀNG MỚI\n\n';
-        message += '📦 Sản phẩm:\n';
-        this.cart.forEach(item => {
-            message += `• ${item.name} x${item.quantity} - ${this.formatPrice(item.price * item.quantity)}\n`;
+    updateCartLanguage() {
+        if (!this.cartPanel) return;
+        this.cartPanel.querySelectorAll('[data-en], [data-vi]').forEach((element) => {
+            const text = element.getAttribute(`data-${this.currentLanguage}`);
+            if (text) element.textContent = text;
         });
-        message += `\n💰 Tạm tính: ${this.formatPrice(subtotal)}`;
-        if (discount > 0) {
-            message += `\n🎁 Giảm giá: -${this.formatPrice(discount)}`;
-            message += `\n📌 Mã: ${this.appliedVoucher.code}`;
-        }
-        message += `\n\n✨ TỔNG CỘNG: ${this.formatPrice(total)}`;
-        
-        // Open Zalo
-        const zaloUrl = `https://zalo.me/${this.config.contact.zaloNumber}?text=${encodeURIComponent(message)}`;
-        window.open(zaloUrl, '_blank');
-        
-        this.showNotification('success', 'Đang chuyển sang Zalo...');
+        this.cartElement?.setAttribute('aria-label', this.currentLanguage === 'vi' ? 'Mở giỏ hàng' : 'Open shopping cart');
+        document.getElementById('closeCart')?.setAttribute('aria-label', this.currentLanguage === 'vi' ? 'Đóng giỏ hàng' : 'Close cart');
+        this.updateCartUI();
     }
 
     /**
@@ -465,8 +393,12 @@ export class ShoppingCartManager {
      */
     openCart() {
         this.cartPanel.classList.remove('translate-x-full');
+        this.cartPanel.setAttribute('aria-hidden', 'false');
+        this.cartPanel.inert = false;
+        this.cartElement.setAttribute('aria-expanded', 'true');
         document.getElementById('cartOverlay').classList.remove('hidden');
         document.body.style.overflow = 'hidden';
+        document.getElementById('closeCart')?.focus();
     }
 
     /**
@@ -474,18 +406,40 @@ export class ShoppingCartManager {
      */
     closeCart() {
         this.cartPanel.classList.add('translate-x-full');
+        this.cartPanel.setAttribute('aria-hidden', 'true');
+        this.cartPanel.inert = true;
+        this.cartElement.setAttribute('aria-expanded', 'false');
         document.getElementById('cartOverlay').classList.add('hidden');
         document.body.style.overflow = '';
+        this.cartElement.focus();
+    }
+
+    trapCartFocus(event) {
+        const focusable = Array.from(this.cartPanel.querySelectorAll(
+            'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+        )).filter((node) => node.getClientRects().length > 0);
+        if (!focusable.length) {
+            event.preventDefault();
+            this.cartPanel.focus();
+            return;
+        }
+
+        const first = focusable[0];
+        const last = focusable[focusable.length - 1];
+        if (event.shiftKey && document.activeElement === first) {
+            event.preventDefault();
+            last.focus();
+        } else if (!event.shiftKey && document.activeElement === last) {
+            event.preventDefault();
+            first.focus();
+        }
     }
 
     /**
      * Format price
      */
     formatPrice(price) {
-        return new Intl.NumberFormat('vi-VN', {
-            style: 'currency',
-            currency: 'VND'
-        }).format(price);
+        return formatDisplayMoney(price, this.currentLanguage);
     }
 
     /**
@@ -509,21 +463,42 @@ export class ShoppingCartManager {
      * Save cart to localStorage
      */
     saveCart() {
-        localStorage.setItem('deltadev_cart', JSON.stringify(this.cart));
+        try {
+            localStorage.setItem('deltadev_cart', JSON.stringify(this.cart));
+        } catch (error) {
+            logger.error('[ShoppingCartManager] Failed to save cart:', error);
+            this.showNotification('error', 'Không thể lưu giỏ hàng trong trình duyệt này.');
+        }
     }
 
     /**
      * Load cart from localStorage
      */
     loadCart() {
-        const saved = localStorage.getItem('deltadev_cart');
-        if (saved) {
-            try {
-                this.cart = JSON.parse(saved);
-                this.appState.setState({ cart: this.cart });
-            } catch (e) {
-                console.error('[ShoppingCartManager] Failed to load cart:', e);
+        try {
+            const saved = localStorage.getItem('deltadev_cart');
+            if (!saved) return;
+            const parsed = JSON.parse(saved);
+            const normalized = new Map();
+            if (Array.isArray(parsed)) {
+                parsed.forEach((item) => {
+                    if (!item || typeof item.id !== 'string' || !Number.isInteger(item.quantity) || item.quantity < 1) return;
+                    const catalogProduct = this.getCatalogProduct(item.id);
+                    if (!catalogProduct) return;
+                    const previousQuantity = normalized.get(item.id)?.quantity || 0;
+                    normalized.set(item.id, {
+                        ...catalogProduct,
+                        quantity: Math.min(this.config.cart.maxQuantityPerItem, previousQuantity + item.quantity)
+                    });
+                });
             }
+            this.cart = Array.from(normalized.values());
+            this.appState.setState({ cart: this.cart });
+            this.saveCart();
+        } catch (error) {
+            logger.error('[ShoppingCartManager] Failed to load cart:', error);
+            this.cart = [];
+            this.appState.setState({ cart: this.cart });
         }
     }
 }

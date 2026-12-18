@@ -8,14 +8,10 @@ const isBrowser = typeof window !== 'undefined';
 
 function isDebugEnabled() {
   if (!isBrowser) return false;
-  try {
-    const hostname = window.location.hostname;
-    const isLocal = hostname === 'localhost' || hostname === '127.0.0.1' || hostname.startsWith('192.168.');
-    const params = new URLSearchParams(window.location.search);
-    return isLocal || params.get('debug') === '1' || localStorage.getItem('debug') === '1';
-  } catch {
-    return false;
-  }
+  const hostname = window.location.hostname;
+  return hostname === 'localhost' || hostname === '127.0.0.1'
+    || hostname === '::1' || hostname.startsWith('192.168.')
+    || hostname.endsWith('.local');
 }
 
 function formatArgs(prefix, args) {

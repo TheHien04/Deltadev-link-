@@ -3,6 +3,8 @@
  * @module utils/format
  */
 
+import { formatDisplayMoney } from '../services/CurrencyService.js';
+
 /**
  * Format a VND amount with thousand separators.
  * @param {number} amount
@@ -11,6 +13,16 @@
 export function formatVnd(amount) {
   const value = Number.isFinite(amount) ? amount : 0;
   return `${value.toLocaleString('vi-VN')}₫`;
+}
+
+/**
+ * Format a VND catalogue amount in the visitor's selected display currency.
+ * The returned value is for display only; order payloads remain denominated in VND.
+ * @param {number} amount
+ * @returns {string}
+ */
+export function formatDisplayPrice(amount) {
+  return formatDisplayMoney(amount);
 }
 
 /**
@@ -29,4 +41,4 @@ export function formatPhoneDisplay(phone) {
   return String(phone || '');
 }
 
-export default { formatVnd, formatPhoneDisplay };
+export default { formatVnd, formatDisplayPrice, formatPhoneDisplay };

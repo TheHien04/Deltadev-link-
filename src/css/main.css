@@ -144,9 +144,6 @@
 .shadow-xl { box-shadow: var(--shadow-xl); }
 .shadow-2xl { box-shadow: var(--shadow-2xl); }
 
-/* Transform Utilities */
-.transform { transform: translate(0, 0); }
-
 /* Transition Utilities */
 .transition-all { transition: all var(--transition-base); }
 .transition-colors { transition: color var(--transition-fast), background-color var(--transition-fast); }

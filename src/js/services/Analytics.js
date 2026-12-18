@@ -1,6 +1,6 @@
 /**
  * Consent-aware analytics loader.
- * Scripts are injected only after the visitor opts in AND real IDs are configured.
+ * Google Analytics is injected only after analytics consent and a real ID are configured.
  * @module services/Analytics
  */
 
@@ -38,10 +38,17 @@ function updateConsent(granted) {
   if (typeof window.gtag !== 'function') return;
   window.gtag('consent', 'update', {
     analytics_storage: granted ? 'granted' : 'denied',
-    ad_storage: granted ? 'granted' : 'denied',
-    ad_user_data: granted ? 'granted' : 'denied',
-    ad_personalization: granted ? 'granted' : 'denied'
+    ad_storage: 'denied',
+    ad_user_data: 'denied',
+    ad_personalization: 'denied'
   });
+}
+
+export function trackOptionalAnalyticsEvent(eventName, eventData = {}) {
+  const consent = readConsent();
+  if ((consent === 'analytics' || consent === 'all') && typeof window.gtag === 'function') {
+    window.gtag('event', eventName, eventData);
+  }
 }
 
 function loadScript(src, attrs = {}) {
@@ -59,8 +66,6 @@ export function initAnalytics(config = {}) {
   applyConsentDefaults();
 
   const gaId = config.googleAnalyticsId;
-  const gtmId = config.googleTagManagerId;
-  const pixelId = config.facebookPixelId;
 
   const enable = () => {
     updateConsent(true);
@@ -72,20 +77,6 @@ export function initAnalytics(config = {}) {
       logger.info('[Analytics]', 'Google Analytics enabled');
     }
 
-    if (isConfiguredId(gtmId)) {
-      loadScript(`https://www.googletagmanager.com/gtm.js?id=${encodeURIComponent(gtmId)}`);
-      logger.info('[Analytics]', 'Google Tag Manager enabled');
-    }
-
-    if (isConfiguredId(pixelId)) {
-      loadScript('https://connect.facebook.net/en_US/fbevents.js');
-      window.fbq = window.fbq || function fbq() {
-        (window.fbq.q = window.fbq.q || []).push(arguments);
-      };
-      window.fbq('init', pixelId);
-      window.fbq('track', 'PageView');
-      logger.info('[Analytics]', 'Meta Pixel enabled');
-    }
   };
 
   const disable = () => {
@@ -94,11 +85,11 @@ export function initAnalytics(config = {}) {
   };
 
   const consent = readConsent();
-  if (consent === 'all') enable();
+  if (consent === 'analytics' || consent === 'all') enable();
   else disable();
 
   document.addEventListener('cookieConsentUpdated', (event) => {
-    if (event.detail?.consent === 'all') enable();
+    if (event.detail?.consent === 'analytics' || event.detail?.consent === 'all') enable();
     else disable();
   });
 }

@@ -5,6 +5,7 @@
  */
 
 import APP_CONFIG from '../config/app.config.js';
+import logger from '../utils/logger.js';
 import appState from '../state/AppState.js';
 
 class LanguageManager {
@@ -17,7 +18,7 @@ class LanguageManager {
      * Initialize language manager
      */
     init() {
-        console.log('[LanguageManager] Initializing...');
+        logger.info('[LanguageManager] Initializing...');
         
         const params = new URLSearchParams(window.location.search);
         const urlLang = params.get('lang');
@@ -33,7 +34,7 @@ class LanguageManager {
         // Apply initial language
         this.switchLanguage(this.currentLang, false);
         
-        console.log('[LanguageManager] Initialized with language:', this.currentLang);
+        logger.info('[LanguageManager] Initialized with language:', this.currentLang);
     }
 
     /**
@@ -48,7 +49,7 @@ class LanguageManager {
             document.querySelectorAll('[data-en-placeholder], [data-vi-placeholder]')
         );
         
-        console.log(`[LanguageManager] Cached ${this.elements.length} translatable elements`);
+        logger.info(`[LanguageManager] Cached ${this.elements.length} translatable elements`);
      }
 
     /**
@@ -59,7 +60,7 @@ class LanguageManager {
         const currentLangDisplay = document.getElementById('currentLang');
         
         if (!langSwitch) {
-            console.warn('[LanguageManager] Language switcher button not found');
+            logger.warn('[LanguageManager] Language switcher button not found');
             return;
         }
 
@@ -76,11 +77,11 @@ class LanguageManager {
      */
     switchLanguage(lang, animate = true) {
         if (!APP_CONFIG.language.supported.includes(lang)) {
-            console.warn(`[LanguageManager] Unsupported language: ${lang}`);
+            logger.warn(`[LanguageManager] Unsupported language: ${lang}`);
             return;
         }
 
-        console.log(`[LanguageManager] Switching to: ${lang}`);
+        logger.info(`[LanguageManager] Switching to: ${lang}`);
 
         this.currentLang = lang;
 

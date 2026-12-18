@@ -1,179 +1,87 @@
-<!DOCTYPE html>
-<html lang="en">
+<!doctype html>
+<html lang="vi">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Admin Dashboard - DeltaDev Link</title>
-    <meta name="robots" content="noindex, nofollow">
-    <meta name="referrer" content="no-referrer">
-    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.tailwindcss.com https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self'; base-uri 'self'; form-action 'self';">
-    
-    <!-- Tailwind CSS -->
-    <script src="https://cdn.tailwindcss.com"></script>
-    
-    <!-- Chart.js -->
-    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js" integrity="sha384-9nhczxUqK87bcKHh20fSQcTGD4qq5GhayNYSYWqwBkINBhOfQLg/P5HG5lF1urn4" crossorigin="anonymous"></script>
-    
-    <!-- Favicon -->
-    <link rel="icon" type="image/svg+xml" href="src/assets/images/favicon.svg">
-    
-    <style>
-        * {
-            margin: 0;
-            padding: 0;
-            box-sizing: border-box;
-        }
-        
-        body {
-            font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-        }
-        
-        .sidebar-item.active {
-            background-color: rgba(255, 255, 255, 0.1);
-            border-left: 4px solid #fff;
-        }
-        
-        /* Custom scrollbar */
-        ::-webkit-scrollbar {
-            width: 8px;
-            height: 8px;
-        }
-        
-        ::-webkit-scrollbar-track {
-            background: #f1f1f1;
-        }
-        
-        ::-webkit-scrollbar-thumb {
-            background: #888;
-            border-radius: 4px;
-        }
-        
-        ::-webkit-scrollbar-thumb:hover {
-            background: #555;
-        }
-        
-        /* Loading animation */
-        @keyframes spin {
-            0% { transform: rotate(0deg); }
-            100% { transform: rotate(360deg); }
-        }
-        
-        .loading-spinner {
-            border: 3px solid #f3f3f3;
-            border-top: 3px solid #3498db;
-            border-radius: 50%;
-            width: 40px;
-            height: 40px;
-            animation: spin 1s linear infinite;
-        }
-        
-        /* Fade in animation */
-        @keyframes fadeIn {
-            from {
-                opacity: 0;
-                transform: translateY(10px);
-            }
-            to {
-                opacity: 1;
-                transform: translateY(0);
-            }
-        }
-        
-        .fade-in {
-            animation: fadeIn 0.3s ease-in;
-        }
-        
-        /* Pulse animation */
-        @keyframes pulse {
-            0%, 100% {
-                opacity: 1;
-            }
-            50% {
-                opacity: 0.5;
-            }
-        }
-        
-        .pulse {
-            animation: pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
-        }
-        
-        /* Notification badge */
-        .notification-badge {
-            position: absolute;
-            top: -4px;
-            right: -4px;
-            background: #ef4444;
-            color: white;
-            font-size: 10px;
-            font-weight: bold;
-            padding: 2px 6px;
-            border-radius: 9999px;
-            animation: pulse 2s infinite;
-        }
-        
-        /* Modal animations */
-        @keyframes fadeIn {
-            from { opacity: 0; }
-            to { opacity: 1; }
-        }
-        
-        @keyframes fadeOut {
-            from { opacity: 1; }
-            to { opacity: 0; }
-        }
-        
-        @keyframes slideUp {
-            from {
-                opacity: 0;
-                transform: translateY(20px) scale(0.95);
-            }
-            to {
-                opacity: 1;
-                transform: translateY(0) scale(1);
-            }
-        }
-        
-        @keyframes slideDown {
-            from {
-                opacity: 0;
-                transform: translateY(-10px);
-            }
-            to {
-                opacity: 1;
-                transform: translateY(0);
-            }
-        }
-        
-        .animate-fadeIn {
-            animation: fadeIn 0.2s ease-out;
-        }
-        
-        .animate-fadeOut {
-            animation: fadeOut 0.2s ease-out;
-        }
-        
-        .animate-slideUp {
-            animation: slideUp 0.3s cubic-bezier(0.16, 1, 0.3, 1);
-        }
-        
-        .animate-slideDown {
-            animation: slideDown 0.3s cubic-bezier(0.16, 1, 0.3, 1);
-        }
-    </style>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="referrer" content="no-referrer">
+  <meta name="theme-color" content="#A82135">
+  <link rel="icon" type="image/svg+xml" href="/src/assets/images/favicon.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Nunito+Sans:wght@400;500;600;700;800&amp;family=Rubik:wght@500;600;700;800&amp;display=swap" rel="stylesheet">
+  <title>Quản trị cửa hàng | DeltaDev Link</title>
+  <style>
+    :root { color-scheme: light; font-family: "Nunito Sans", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; color: #18212f; background: #f4f6f8; }
+    * { box-sizing: border-box; }
+    body { min-height: 100vh; margin: 0; }
+    button, input, select { font: inherit; }
+    #adminContent { min-height: 100vh; padding: 1.25rem; }
+    .admin-shell { max-width: 76rem; margin: 0 auto; }
+    .admin-header, .section-head, .order-head { display: flex; justify-content: space-between; align-items: center; gap: 1rem; }
+    .admin-header { padding: 1.5rem 0; }
+    .admin-brand { display: flex; align-items: center; gap: .8rem; min-width: 0; }
+    .admin-brand img { width: 48px; height: 48px; flex: 0 0 48px; object-fit: contain; }
+    .admin-brand p, .admin-brand h1 { margin-top: 0; }
+    .admin-brand .eyebrow { margin-bottom: .4rem; }
+    h1, h2, h3, p { margin-top: 0; }
+    h1, h2, h3 { font-family: Rubik, "Nunito Sans", sans-serif; }
+    h1 { margin-bottom: .25rem; font-size: clamp(1.6rem, 4vw, 2.2rem); line-height: 1.15; }
+    h2 { margin-bottom: .3rem; font-size: 1.35rem; }
+    h3 { margin-bottom: .3rem; font-size: 1.05rem; }
+    .eyebrow { color: #861A2A; font-size: .75rem; font-weight: 800; letter-spacing: .12em; margin-bottom: .5rem; }
+    .muted { color: #667085; font-size: .9rem; line-height: 1.5; }
+    .admin-section { margin: 1rem 0 1.5rem; padding: 1.25rem; border: 1px solid #e4e7ec; border-radius: 1rem; background: #fff; box-shadow: 0 8px 28px #1018280a; }
+    .section-head { margin-bottom: 1rem; }
+    .orders-list, .inventory-list { display: grid; gap: 1rem; }
+    .order-card { padding: 1.1rem; border: 1px solid #e4e7ec; border-radius: .8rem; background: #fff; }
+    .order-head { align-items: flex-start; border-bottom: 1px solid #eaecf0; padding-bottom: .8rem; }
+    .order-head .muted { margin-bottom: 0; }
+    .status-pill { white-space: nowrap; padding: .3rem .65rem; border-radius: 999px; background: #fff1f2; color: #861A2A; font-size: .8rem; font-weight: 700; }
+    .order-customer { display: grid; gap: .2rem; padding: .85rem 0 .3rem; }
+    .order-customer p { margin: .15rem 0; overflow-wrap: anywhere; }
+    a { color: #861A2A; }
+    .order-items { margin: .65rem 0; padding-left: 1.3rem; color: #344054; }
+    .order-items li { padding: .15rem 0; }
+    .order-subtotal { padding: .55rem 0; margin: 0; border-top: 1px dashed #d0d5dd; font-weight: 700; }
+    .order-update-form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .8rem; margin-top: .75rem; }
+    .field { display: grid; align-content: start; gap: .35rem; color: #475467; font-size: .82rem; font-weight: 650; }
+    .field input, .field select { width: 100%; min-height: 2.7rem; padding: .55rem .65rem; border: 1px solid #d0d5dd; border-radius: .5rem; color: #18212f; background: white; }
+    .field input:focus, .field select:focus { outline: 3px solid #861A2A33; border-color: #861A2A; }
+    .computed-total, .form-status { grid-column: 1 / -1; margin: 0; font-size: .9rem; }
+    .computed-total { font-weight: 700; }
+    .button { min-height: 2.65rem; padding: .55rem .95rem; border: 0; border-radius: .55rem; cursor: pointer; font-weight: 700; }
+    .button:disabled { cursor: wait; opacity: .6; }
+    .button.primary { background: #861A2A; color: #fff; }
+    .button.secondary { background: #f2f4f7; color: #344054; border: 1px solid #d0d5dd; }
+    .status { margin: .75rem 0; padding: .7rem .85rem; border-radius: .55rem; font-size: .9rem; }
+    .status.info { background: #eff8ff; color: #175cd3; }
+    .status.success, .form-status.success { color: #067647; }
+    .status.success { background: #ecfdf3; }
+    .status.error, .form-status.error { color: #b42318; }
+    .status.error { background: #fef3f2; }
+    .empty-state { padding: 2rem; text-align: center; color: #667085; }
+    .inventory-row { display: grid; grid-template-columns: minmax(12rem, 1fr) minmax(10rem, 14rem) auto; align-items: end; gap: .8rem; padding: .9rem 0; border-top: 1px solid #eaecf0; }
+    .inventory-row p { margin-bottom: 0; }
+    .admin-login { width: min(100%, 27rem); margin: max(10vh, 2rem) auto; padding: 2rem; border: 1px solid #e4e7ec; border-radius: 1rem; background: #fff; box-shadow: 0 12px 36px #10182812; }
+    .admin-login h1 { margin-bottom: .75rem; }
+    .login-form { display: grid; gap: 1rem; margin-top: 1.5rem; }
+    .login-form input { display: block; width: 100%; margin-top: .4rem; padding: .75rem; border: 1px solid #d0d5dd; border-radius: .5rem; }
+    .back-link { display: inline-block; margin-top: 1.4rem; }
+    [hidden] { display: none !important; }
+    @media (max-width: 600px) {
+      #adminContent { padding: .7rem; }
+      .admin-header { align-items: flex-start; }
+      .admin-section { padding: .9rem; }
+      .order-update-form { grid-template-columns: 1fr; }
+      .inventory-row { grid-template-columns: 1fr; align-items: stretch; }
+      .computed-total, .form-status { grid-column: auto; }
+    }
+  </style>
 </head>
-<body class="bg-gray-100">
-    <!-- Admin Dashboard Content -->
-    <div id="adminContent"></div>
-    
-    <!-- Loading indicator -->
-    <div id="loadingIndicator" class="fixed inset-0 bg-white bg-opacity-90 flex items-center justify-center z-50">
-        <div class="text-center">
-            <div class="loading-spinner mx-auto mb-4"></div>
-            <p class="text-gray-600 font-semibold">Loading Admin Dashboard...</p>
-        </div>
-    </div>
-    
-    <!-- Admin App Script (ES Module) -->
-    <script type="module" src="src/js/admin-app.js"></script>
+<body>
+  <div id="adminContent" aria-live="polite"><main class="admin-login"><div class="admin-brand"><img src="/src/assets/images/delta-mekong-buffalo.webp" alt="" width="48" height="48"><div><p class="eyebrow">DELTADEV LINK</p><h1>Đang kết nối hệ thống quản trị…</h1></div></div></main></div>
+  <script type="module" src="/src/js/admin-app.js"></script>
 </body>
 </html>

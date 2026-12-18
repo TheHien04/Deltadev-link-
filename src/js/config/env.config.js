@@ -6,8 +6,8 @@
 
 import { deepFreeze } from '../utils/security.js';
 
-export const ENV_VERSION = '3.2.1';
-export const BUILD_DATE = '2026-09-07';
+export const ENV_VERSION = '3.6.1';
+export const BUILD_DATE = '2026-12-18';
 
 function detectEnvironment() {
   if (typeof window === 'undefined') {
@@ -41,9 +41,7 @@ export const ENV = {
   isProduction,
 
   analytics: {
-    googleAnalyticsId: '',
-    facebookPixelId: '',
-    googleTagManagerId: ''
+    googleAnalyticsId: ''
   },
 
   features: {

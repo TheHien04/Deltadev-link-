@@ -1,5 +1,5 @@
 /**
- * Security helpers for a static storefront.
+ * Security helpers for the storefront UI.
  * These are defense-in-depth for XSS and demo auth — not a substitute for a backend.
  * @module utils/security
  */

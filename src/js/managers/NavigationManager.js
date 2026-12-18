@@ -4,6 +4,7 @@
  * @module managers/NavigationManager
  */
 
+import logger from '../utils/logger.js';
 import appState from '../state/AppState.js';
 
 class NavigationManager {
@@ -13,7 +14,6 @@ class NavigationManager {
         this.mobileMenu = null;
         this.navLinks = [];
         this.mobileNavLinks = [];
-        this.backToTopBtn = null;
         this.isMenuOpen = false;
         this.lastScrollTop = 0;
     }
@@ -22,16 +22,15 @@ class NavigationManager {
      * Initialize navigation manager
      */
     init() {
-        console.log('[NavigationManager] Initializing...');
+        logger.info('[NavigationManager] Initializing...');
         
         this.cacheElements();
         this.setupMobileMenu();
         this.setupSmoothScrolling();
         this.setupScrollEffects();
-        this.setupBackToTop();
         this.setupActiveSection();
         
-        console.log('[NavigationManager] Initialized');
+        logger.info('[NavigationManager] Initialized');
     }
 
     /**
@@ -43,7 +42,6 @@ class NavigationManager {
         this.mobileMenu = document.getElementById('mobileMenu');
         this.navLinks = Array.from(document.querySelectorAll('.nav-link'));
         this.mobileNavLinks = Array.from(document.querySelectorAll('.mobile-nav-link'));
-        this.backToTopBtn = document.getElementById('backToTop');
     }
 
     /**
@@ -51,9 +49,11 @@ class NavigationManager {
      */
     setupMobileMenu() {
         if (!this.mobileMenuToggle || !this.mobileMenu) {
-            console.warn('[NavigationManager] Mobile menu elements not found');
+            logger.warn('[NavigationManager] Mobile menu elements not found');
             return;
         }
+        this.mobileMenu.inert = true;
+        this.mobileMenu.setAttribute('aria-hidden', 'true');
 
         // Toggle menu on button click
         this.mobileMenuToggle.addEventListener('click', () => {
@@ -63,7 +63,7 @@ class NavigationManager {
         // Close menu on link click
         this.mobileNavLinks.forEach(link => {
             link.addEventListener('click', () => {
-                this.closeMobileMenu();
+                this.closeMobileMenu(true);
             });
         });
 
@@ -79,7 +79,7 @@ class NavigationManager {
         // Close menu on escape key
         document.addEventListener('keydown', (e) => {
             if (e.key === 'Escape' && this.isMenuOpen) {
-                this.closeMobileMenu();
+                this.closeMobileMenu(true);
             }
         });
     }
@@ -93,9 +93,12 @@ class NavigationManager {
         this.mobileMenu.classList.toggle('active');
         this.mobileMenuToggle.classList.toggle('active');
         this.mobileMenuToggle.setAttribute('aria-expanded', this.isMenuOpen);
+        this.mobileMenu.setAttribute('aria-hidden', String(!this.isMenuOpen));
+        this.mobileMenu.inert = !this.isMenuOpen;
         
         // Prevent body scroll when menu is open
         document.body.style.overflow = this.isMenuOpen ? 'hidden' : '';
+        if (this.isMenuOpen) this.mobileMenuLinks[0]?.focus();
         
         // Update state
         appState.set('isMenuOpen', this.isMenuOpen);
@@ -104,14 +107,17 @@ class NavigationManager {
     /**
      * Close mobile menu
      */
-    closeMobileMenu() {
+    closeMobileMenu(returnFocus = false) {
         if (!this.isMenuOpen) return;
         
         this.isMenuOpen = false;
         this.mobileMenu.classList.remove('active');
         this.mobileMenuToggle.classList.remove('active');
         this.mobileMenuToggle.setAttribute('aria-expanded', 'false');
+        this.mobileMenu.setAttribute('aria-hidden', 'true');
+        this.mobileMenu.inert = true;
         document.body.style.overflow = '';
+        if (returnFocus) this.mobileMenuToggle.focus();
         
         appState.set('isMenuOpen', false);
     }
@@ -148,10 +154,11 @@ class NavigationManager {
         const navbarHeight = this.navbar?.offsetHeight || 80;
         const elementPosition = element.getBoundingClientRect().top + window.pageYOffset;
         const offsetPosition = elementPosition - navbarHeight;
+        const reduceMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 
         window.scrollTo({
             top: offsetPosition,
-            behavior: 'smooth'
+            behavior: reduceMotion ? 'auto' : 'smooth'
         });
     }
 
@@ -192,33 +199,7 @@ class NavigationManager {
             }
         }
 
-        // Show/hide back to top button
-        if (this.backToTopBtn) {
-            if (scrollTop > 300) {
-                this.backToTopBtn.classList.add('visible');
-            } else {
-                this.backToTopBtn.classList.remove('visible');
-            }
-        }
-
         this.lastScrollTop = scrollTop;
-    }
-
-    /**
-     * Setup back to top button
-     */
-    setupBackToTop() {
-        if (!this.backToTopBtn) {
-            console.warn('[NavigationManager] Back to top button not found');
-            return;
-        }
-
-        this.backToTopBtn.addEventListener('click', () => {
-            window.scrollTo({
-                top: 0,
-                behavior: 'smooth'
-            });
-        });
     }
 
     /**

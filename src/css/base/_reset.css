@@ -80,7 +80,7 @@ em, i {
    ======================================== */
 
 button,
-input,
+input:not([type="checkbox"]):not([type="radio"]),
 select,
 textarea {
     font-family: inherit;
@@ -104,7 +104,7 @@ textarea {
     transition: border-color var(--transition-fast), box-shadow var(--transition-fast);
 }
 
-input:focus,
+input:not([type="checkbox"]):not([type="radio"]):focus,
 select:focus,
 textarea:focus {
     outline: none;
@@ -250,6 +250,17 @@ html:not(.aos-enabled) [data-aos] {
     opacity: 1 !important;
     transform: none !important;
     pointer-events: auto !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+        scroll-behavior: auto !important;
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+    }
 }
 
 /* Broken-image fallback frame */

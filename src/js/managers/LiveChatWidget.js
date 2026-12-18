@@ -4,28 +4,36 @@
  * @module managers/LiveChatWidget
  */
 
+import logger from '../utils/logger.js';
+
 export class LiveChatWidget {
     constructor(appState, config) {
         this.appState = appState;
         this.config = config;
         this.isOpen = false;
+        this.currentLanguage = this.appState.get('currentLanguage') || 'vi';
     }
 
     /**
      * Initialize live chat widget
      */
     init() {
-        console.log('[LiveChatWidget] Initializing...');
+        logger.info('[LiveChatWidget] Initializing...');
         
         if (!this.config.features.enableChatWidget) {
-            console.log('[LiveChatWidget] Chat widget disabled in config');
+            logger.info('[LiveChatWidget] Chat widget disabled in config');
             return;
         }
         
         this.createChatWidget();
         this.attachEventListeners();
+        this.updateLanguage();
+        document.addEventListener('languageChanged', (event) => {
+            this.currentLanguage = event.detail?.language || this.currentLanguage;
+            this.updateLanguage();
+        });
         
-        console.log('[LiveChatWidget] Initialized successfully');
+        logger.info('[LiveChatWidget] Initialized successfully');
     }
 
     /**
@@ -36,12 +44,12 @@ export class LiveChatWidget {
         const chatButton = document.createElement('button');
         chatButton.id = 'chatButton';
         chatButton.className = 'fixed bottom-48 right-6 w-14 h-14 bg-blue-500 text-white rounded-full shadow-lg hover:bg-blue-600 transition-all transform hover:scale-110 z-50 flex items-center justify-center';
-        chatButton.setAttribute('aria-label', 'Live Chat');
+        chatButton.setAttribute('aria-controls', 'chatPanel');
+        chatButton.setAttribute('aria-expanded', 'false');
         chatButton.innerHTML = `
             <svg class="w-7 h-7" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z"/>
             </svg>
-            <span class="absolute -top-1 -right-1 w-4 h-4 bg-green-500 rounded-full border-2 border-white animate-pulse"></span>
         `;
         document.body.appendChild(chatButton);
 
@@ -49,6 +57,11 @@ export class LiveChatWidget {
         const chatPanel = document.createElement('div');
         chatPanel.id = 'chatPanel';
         chatPanel.className = 'fixed bottom-64 right-6 w-80 bg-white rounded-lg shadow-2xl transform scale-0 origin-bottom-right transition-all duration-300 z-50 overflow-hidden';
+        chatPanel.setAttribute('role', 'dialog');
+        chatPanel.setAttribute('aria-modal', 'false');
+        chatPanel.setAttribute('aria-labelledby', 'chatPanelTitle');
+        chatPanel.setAttribute('aria-hidden', 'true');
+        chatPanel.inert = true;
         chatPanel.innerHTML = `
             <div class="bg-gradient-to-r from-blue-500 to-blue-600 text-white p-4 flex justify-between items-center">
                 <div class="flex items-center gap-3">
@@ -56,11 +69,11 @@ export class LiveChatWidget {
                         <span class="text-2xl">💬</span>
                     </div>
                     <div>
-                        <h4 class="font-bold text-sm">DeltaDev Link</h4>
-                        <p class="text-xs opacity-90" data-en="Online now" data-vi="Đang online">Online now</p>
+                        <h4 id="chatPanelTitle" class="font-bold text-sm">DeltaDev Link</h4>
+                        <p class="text-xs opacity-90" data-en="Contact the shop" data-vi="Liên hệ với shop">Contact the shop</p>
                     </div>
                 </div>
-                <button id="closeChatPanel" class="text-white hover:text-gray-200 transition">
+                <button type="button" id="closeChatPanel" aria-label="Close contact panel" class="text-white hover:text-gray-200 transition">
                     <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
                     </svg>
@@ -91,8 +104,8 @@ export class LiveChatWidget {
                         </svg>
                     </div>
                     <div class="text-left flex-1">
-                        <p class="font-semibold text-gray-800">Chat qua Zalo</p>
-                        <p class="text-xs text-gray-500">Phản hồi nhanh nhất</p>
+                        <p class="font-semibold text-gray-800" data-en="Message on Zalo" data-vi="Nhắn qua Zalo">Message on Zalo</p>
+                        <p class="text-xs text-gray-500" data-en="Ask the shop about products and orders" data-vi="Hỏi shop về sản phẩm và đơn hàng">Ask the shop about products and orders</p>
                     </div>
                     <svg class="w-5 h-5 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/>
@@ -109,7 +122,7 @@ export class LiveChatWidget {
                     </div>
                     <div class="text-left flex-1">
                         <p class="font-semibold text-gray-800">Facebook Messenger</p>
-                        <p class="text-xs text-gray-500">Chat trên Facebook</p>
+                        <p class="text-xs text-gray-500" data-en="Message on Facebook" data-vi="Nhắn qua Facebook">Message on Facebook</p>
                     </div>
                     <svg class="w-5 h-5 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/>
@@ -126,7 +139,7 @@ export class LiveChatWidget {
                     </div>
                     <div class="text-left flex-1">
                         <p class="font-semibold text-gray-800">WhatsApp</p>
-                        <p class="text-xs text-gray-500">Chat qua WhatsApp</p>
+                        <p class="text-xs text-gray-500" data-en="Message on WhatsApp" data-vi="Nhắn qua WhatsApp">Message on WhatsApp</p>
                     </div>
                     <svg class="w-5 h-5 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/>
@@ -175,6 +188,16 @@ export class LiveChatWidget {
         });
     }
 
+    updateLanguage() {
+        if (!this.chatPanel) return;
+        this.chatPanel.querySelectorAll('[data-en], [data-vi]').forEach((element) => {
+            const text = element.getAttribute(`data-${this.currentLanguage}`);
+            if (text) element.textContent = text;
+        });
+        this.chatButton?.setAttribute('aria-label', this.currentLanguage === 'vi' ? 'Mở phần liên hệ' : 'Open contact options');
+        document.getElementById('closeChatPanel')?.setAttribute('aria-label', this.currentLanguage === 'vi' ? 'Đóng phần liên hệ' : 'Close contact options');
+    }
+
     /**
      * Toggle chat panel
      */
@@ -192,6 +215,9 @@ export class LiveChatWidget {
     openChat() {
         this.chatPanel.classList.remove('scale-0');
         this.chatPanel.classList.add('scale-100');
+        this.chatPanel.setAttribute('aria-hidden', 'false');
+        this.chatPanel.inert = false;
+        this.chatButton.setAttribute('aria-expanded', 'true');
         this.isOpen = true;
     }
 
@@ -201,6 +227,9 @@ export class LiveChatWidget {
     closeChat() {
         this.chatPanel.classList.remove('scale-100');
         this.chatPanel.classList.add('scale-0');
+        this.chatPanel.setAttribute('aria-hidden', 'true');
+        this.chatPanel.inert = true;
+        this.chatButton.setAttribute('aria-expanded', 'false');
         this.isOpen = false;
     }
 
@@ -226,7 +255,11 @@ export class LiveChatWidget {
         }
         
         if (url) {
-            window.open(url, '_blank');
+            if (channel === 'phone') {
+                window.location.href = url;
+            } else {
+                window.open(url, '_blank', 'noopener,noreferrer');
+            }
             this.closeChat();
         }
     }

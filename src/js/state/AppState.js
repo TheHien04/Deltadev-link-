@@ -9,13 +9,12 @@ import logger from '../utils/logger.js';
 class AppState {
     constructor() {
         this._state = {
-            currentLanguage: 'en',
+            currentLanguage: 'vi',
             isMenuOpen: false,
             isLoading: false,
             scrollPosition: 0,
             isScrolled: false,
             currentSection: 'home',
-            formData: {},
             orderTotal: 0,
             cart: [],
             currentUser: null
@@ -77,13 +76,12 @@ class AppState {
 
     reset() {
         this._state = {
-            currentLanguage: 'en',
+            currentLanguage: 'vi',
             isMenuOpen: false,
             isLoading: false,
             scrollPosition: 0,
             isScrolled: false,
             currentSection: 'home',
-            formData: {},
             orderTotal: 0,
             cart: [],
             currentUser: null

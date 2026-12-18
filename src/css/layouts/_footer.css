@@ -35,21 +35,42 @@
    FOOTER LOGO
    ======================================== */
 
-.footer .logo {
+.footer-brand-lockup {
     display: flex;
     align-items: center;
-    gap: var(--space-3);
-    margin-bottom: var(--space-4);
+    gap: 0.75rem;
 }
 
-.footer .logo svg {
-    filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.3));
+.footer-brand-lockup > img {
+    width: 48px;
+    height: 48px;
+    flex: 0 0 48px;
+    object-fit: contain;
+    filter: drop-shadow(0 4px 8px rgba(0, 0, 0, 0.22));
 }
 
-.footer .logo span {
-    font-size: var(--text-xl);
+.footer-brand-copy {
+    display: grid;
+    gap: 0.2rem;
+    line-height: 1.05;
+}
+
+.footer-brand-name {
+    color: #FFF9F0;
     font-family: var(--font-display);
-    font-weight: var(--font-bold);
+    font-size: 1.16rem;
+    font-weight: 800;
+    letter-spacing: -0.04em;
+}
+
+.footer-brand-name b {
+    color: #F2C88E;
+}
+
+.footer-brand-tagline {
+    color: #D8CABB;
+    font-size: 0.76rem;
+    line-height: 1.4;
 }
 
 /* ========================================

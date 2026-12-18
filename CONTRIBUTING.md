@@ -1,138 +1,70 @@
-# Contributing to DeltaDev Link
+# Contributing
 
-Thank you for your interest in contributing to DeltaDev Link! 🎉
+Thanks for helping improve DeltaDev Link. This repository serves a bilingual storefront and an optional server-backed order workflow for a single shop.
 
-## 🚀 How to Contribute
+## Development setup
 
-### Reporting Bugs
-1. Check if the bug has already been reported in [Issues](https://github.com/TheHien04/Deltadev-link-/issues)
-2. If not, create a new issue with:
-   - Clear title and description
-   - Steps to reproduce
-   - Expected vs actual behavior
-   - Screenshots if applicable
-   - Browser/device information
+Requirements: Node.js 20 or newer and npm.
 
-### Suggesting Features
-1. Open an issue with the tag `enhancement`
-2. Describe the feature and its benefits
-3. Provide examples or mockups if possible
-
-### Pull Requests
-1. Fork the repository
-2. Create a new branch: `git checkout -b feature/your-feature-name`
-3. Make your changes
-4. Test thoroughly
-5. Commit with clear messages: `git commit -m "Add: feature description"`
-6. Push to your fork: `git push origin feature/your-feature-name`
-7. Open a Pull Request
-
-## 📝 Commit Message Guidelines
-
-Use these prefixes:
-- `Add:` New feature
-- `Fix:` Bug fix
-- `Update:` Modify existing feature
-- `Remove:` Delete code/feature
-- `Refactor:` Code restructuring
-- `Docs:` Documentation changes
-- `Style:` Formatting, no code change
-- `Test:` Add/update tests
-
-**Example:**
-```
-Add: WhatsApp integration for customer support
-Fix: Cookie consent banner not showing on mobile
-Update: Improve checkout flow UX
-```
-
-## 🔧 Development Setup
-
-```bash
-# Clone repository
+```sh
 git clone https://github.com/TheHien04/Deltadev-link-.git
 cd Deltadev-link-
-
-# Start local server
-python3 -m http.server 8000
-
-# Open in browser
-open http://localhost:8000
+npm ci
+npm run build:css
+npm start
 ```
 
-## ✅ Code Standards
+Open <http://localhost:8000>. Public product browsing works without database credentials. Database-backed order and admin workflows require local server environment values from `.env.example`; never use production secrets for local previews.
 
-### HTML
-- Use semantic HTML5 elements
-- Add `aria-label` for accessibility
-- Include `alt` text for all images
-- Keep proper indentation (2 spaces)
+## Before opening a pull request
 
-### CSS
-- Use Tailwind CSS classes when possible
-- Custom CSS goes in appropriate files under `src/css/`
-- Follow BEM naming for custom classes
-- Mobile-first responsive design
+Run the checks that apply to your changes:
 
-### JavaScript
-- Use ES6+ features
-- Proper error handling
-- Add JSDoc comments for functions
-- No console.log in production code
-- Keep functions small and focused
-
-### Accessibility
-- WCAG 2.1 AA compliance
-- Keyboard navigation support
-- Screen reader friendly
-- Color contrast ratios
-
-## 🧪 Testing
-
-Before submitting PR:
-- [ ] Test on Chrome, Firefox, Safari
-- [ ] Test on mobile devices
-- [ ] Check accessibility with screen reader
-- [ ] Verify keyboard navigation
-- [ ] Test all form submissions
-- [ ] Check console for errors
-- [ ] Verify responsive design
-
-## 📚 Project Structure
-
-```
-├── index.html              # Main homepage
-├── admin.html              # Admin dashboard
-├── privacy-policy.html     # Privacy policy
-├── terms-of-service.html   # Terms of service
-├── public/                 # Public assets
-│   ├── manifest.json       # PWA manifest
-│   ├── service-worker.js   # Service worker
-│   └── robots.txt          # SEO robots file
-└── src/
-    ├── css/                # Stylesheets
-    ├── js/                 # JavaScript
-    └── assets/             # Images, fonts
+```sh
+npm run lint
+npm test
+npm run build:css
+npm run format:check
+git diff --check
 ```
 
-## 🔒 Security
+The CI workflow runs lint, tests and generated-CSS consistency checks on pull requests. If a change affects the storefront, also inspect it in a browser at desktop and mobile widths. If it changes an API route, update its route tests and the applicable deployment adapter.
 
-- Never commit sensitive data (API keys, passwords)
-- Use environment variables for configs
-- Sanitize all user inputs
-- Follow OWASP security guidelines
-- Report security issues privately
+## Project map
 
-## 📄 License
+```text
+index.html, admin.html, track-order.html  # Storefront and operational pages
+api/                                      # Vercel route adapter
+netlify/functions/                        # Netlify route adapter
+server/api/                               # Shared API and persistence logic
+database/                                 # Schema and ordered migrations
+src/assets/images/                        # Brand and product artwork
+src/css/                                  # Base, components, layouts and utilities
+src/js/components/                        # Reusable form and order UI
+src/js/managers/                          # Page and interaction controllers
+src/js/services/                          # API, currency and payment display data
+src/js/state/                             # Browser application state
+src/js/utils/                             # Formatting, logging and security helpers
+docs/                                     # Design system and reviewed screenshots
+tests/                                    # Node.js test suite
+```
 
-By contributing, you agree that your contributions will be licensed under the [MIT License](LICENSE).
+The root HTML pages are intentional because the static hosts route them directly. Keep shared application code under `src/`, server-only logic under `server/`, and host-specific request adapters thin.
 
-## 💬 Questions?
+## Change guidelines
 
-- Open an issue for questions
-- Contact: thesundaybite@gmail.com
-- Phone: 0373948649
+- Keep changes focused and follow the existing JavaScript module and CSS import structure.
+- Preserve the distinction between payment preference and payment processing. Do not describe a gateway as integrated without a real merchant integration and verified callbacks.
+- Treat browser-submitted totals, stock and order state as untrusted. Enforce business rules on the server and database.
+- Update `README.md`, `SECURITY.md` or customer-facing policies when behavior or operational requirements change.
+- Rebuild and commit `src/css/tailwind.generated.css` after changing Tailwind classes or theme configuration.
+- Use accessible labels, semantic markup, keyboard focus styles and descriptive image alternatives.
+- Use Conventional Commit messages, for example `fix: correct closed cart drawer transform` or `docs: update deployment setup`.
 
-## 🙏 Thank You!
+## Security reports
 
-Every contribution makes DeltaDev Link better! 🚀
+Do not publish exploitable vulnerabilities in public issues. Follow the private reporting instructions in [`SECURITY.md`](SECURITY.md).
+
+## Pull requests
+
+Include a concise summary, the reason for the change, relevant verification results and screenshots for visible UI changes. Never include customer records, private tracking links, credentials or environment files.

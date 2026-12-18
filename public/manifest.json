@@ -1,15 +1,15 @@
 {
   "name": "DeltaDev Link",
   "short_name": "DeltaDev",
-  "description": "Artisan sausages from the Mekong Delta — traditional craft with modern process discipline.",
+  "description": "Browse products, submit an order request and follow shop updates.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
   "background_color": "#ffffff",
-  "theme_color": "#C41E3A",
+  "theme_color": "#A82135",
   "orientation": "portrait-primary",
   "categories": ["food", "shopping", "lifestyle"],
-  "lang": "en",
+  "lang": "vi",
   "dir": "ltr",
   "icons": [
     {
@@ -19,26 +19,26 @@
       "purpose": "any"
     },
     {
-      "src": "/src/assets/images/product-classic.svg",
+      "src": "/src/assets/images/delta-mekong-buffalo-app.png",
       "sizes": "512x512",
-      "type": "image/svg+xml",
-      "purpose": "maskable"
+      "type": "image/png",
+      "purpose": "any maskable"
     }
   ],
   "shortcuts": [
     {
       "name": "Order now",
       "short_name": "Order",
-      "description": "Place an order via the contact form",
+      "description": "Submit a product order request",
       "url": "/#contact",
-      "icons": [{ "src": "/src/assets/images/favicon.svg", "sizes": "96x96" }]
+      "icons": [{ "src": "/src/assets/images/delta-mekong-buffalo-app.png", "sizes": "512x512", "type": "image/png" }]
     },
     {
       "name": "Products",
       "short_name": "Products",
-      "description": "Browse artisan sausages",
+      "description": "Browse products and contact DeltaDev Link on Zalo.",
       "url": "/#products",
-      "icons": [{ "src": "/src/assets/images/favicon.svg", "sizes": "96x96" }]
+      "icons": [{ "src": "/src/assets/images/delta-mekong-buffalo-app.png", "sizes": "512x512", "type": "image/png" }]
     }
   ],
   "prefer_related_applications": false

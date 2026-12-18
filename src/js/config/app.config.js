@@ -10,31 +10,26 @@ export const APP_CONFIG = {
     // Application Info
     app: {
         name: 'DeltaDev Link',
-        version: '3.2.1',
-        description: 'Premium Vietnamese artisan sausage from the Mekong Delta',
+        version: '3.6.1',
+        description: 'Bilingual storefront with server-backed order requests and shop confirmation',
         author: 'DeltaDev Link Team',
-        buildDate: '2026-09-07'
+        buildDate: '2026-12-18'
     },
 
     // Contact Information
     contact: {
         businessName: 'DeltaDev Link',
-        registrationCode: 'HCB-006-CBDV',
         phone: '+84373948649',
         phoneDisplay: '0373 948 649',
         email: 'thesundaybite@gmail.com',
         address: 'Mekong Delta, Vietnam',
         addressShort: 'Mekong Delta, Vietnam',
         zaloNumber: '84373948649', // Without + for Zalo deep link
-        businessHours: {
-            weekday: '8AM - 5PM',
-            weekend: '8AM - 5PM'
-        }
     },
 
     // Language Configuration
     language: {
-        default: 'en',
+        default: 'vi',
         supported: ['en', 'vi'],
         fallback: 'en'
     },
@@ -58,7 +53,7 @@ export const APP_CONFIG = {
     products: {
         classic: {
             id: 'classic',
-            price: 190000,
+            price: 200000,
             currency: '₫',
             unit: 'kg'
         },
@@ -70,7 +65,7 @@ export const APP_CONFIG = {
         },
         lean: {
             id: 'lean',
-            price: 220000,
+            price: 230000,
             currency: '₫',
             unit: 'kg'
         }
@@ -115,63 +110,19 @@ export const APP_CONFIG = {
         enableServiceWorker: true,
         enableAnalytics: true,
         enableChatWidget: true,
-        enableNewsletter: true,
-        enableShoppingCart: true,
-        enableVoucher: true
+        enableShoppingCart: true
     },
 
     // Shopping Cart Configuration
     cart: {
         currency: 'VNĐ',
-        taxRate: 0, // No tax for now
-        shippingFee: 0, // Free shipping by default
-        minOrderAmount: 100000, // Minimum order 100k VND
         maxQuantityPerItem: 20
     },
-
-    // Voucher Configuration
-    vouchers: [
-        {
-            code: 'SUNDAY10',
-            discount: 10, // 10% off
-            type: 'percentage',
-            minOrder: 200000,
-            description: {
-                en: '10% off for orders over 200k',
-                vi: 'Giảm 10% cho đơn từ 200k'
-            },
-            active: true
-        },
-        {
-            code: 'FIRST50',
-            discount: 50000, // 50k off
-            type: 'fixed',
-            minOrder: 300000,
-            description: {
-                en: '50k off for first-time customers (order over 300k)',
-                vi: 'Giảm 50k cho khách mới (đơn từ 300k)'
-            },
-            active: true
-        },
-        {
-            code: 'MEMBER20',
-            discount: 20, // 20% off
-            type: 'percentage',
-            minOrder: 500000,
-            description: {
-                en: '20% off for orders over 500k',
-                vi: 'Giảm 20% cho đơn từ 500k'
-            },
-            active: true
-        }
-    ],
 
     // Live Chat Configuration
     liveChat: {
         zalo: {
-            enabled: true,
-            oaId: '4008770505164886792', // Replace with your Zalo OA ID
-            phoneNumber: '0373948649'
+            enabled: true
         },
         facebook: {
             enabled: true,
@@ -190,26 +141,17 @@ export const APP_CONFIG = {
         siteName: 'DeltaDev Link',
         siteUrl: 'https://deltadevlink.com',
         twitterHandle: '@deltadevlink',
-        ogImage: '/public/images/Home.jpg'
+        ogImage: '/src/assets/images/delta-mekong-buffalo-app.png'
     },
 
     // Analytics — leave empty until real IDs are issued. Placeholders are never loaded.
     analytics: {
-        googleAnalyticsId: '',
-        googleTagManagerId: '',
-        facebookPixelId: ''
+        googleAnalyticsId: ''
     },
 
-    // Bank transfer details shown in the payment modal
     payments: {
-        banks: [
-            {
-                name: 'Vietcombank',
-                accountName: 'NGUYEN THE HIEN',
-                accountNumber: '0373948649',
-                branch: 'Tien Giang'
-            }
-        ]
+        acceptedMethods: ['COD', 'Bank transfer', 'MoMo', 'ZaloPay', 'VNPay'],
+        instructions: 'Confirm payment instructions with the shop on Zalo.'
     }
 };
 

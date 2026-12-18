@@ -1,14 +1,16 @@
 {
   "name": "deltadev-link",
-  "version": "3.2.1",
-  "description": "DeltaDev Link — artisan sausages from the Mekong Delta. Static bilingual storefront with PWA support.",
+  "version": "3.6.1",
+  "description": "DeltaDev Link — bilingual storefront with server-backed order requests and admin operations.",
   "type": "module",
   "main": "src/js/main.js",
   "scripts": {
-    "start": "python3 -m http.server 8000",
-    "dev": "python3 -m http.server 8000",
+    "start": "node server/dev-server.js",
+    "dev": "node server/dev-server.js",
+    "dev:static": "python3 -m http.server 8000",
+    "build:css": "tailwindcss --config tailwind.config.cjs --input src/css/tailwind.input.css --output src/css/tailwind.generated.css",
     "test": "node --test tests/*.test.js",
-    "lint": "eslint src/js tests",
+    "lint": "eslint --ext .js,.mjs,.cjs src/js server api netlify/functions tests service-worker.js tailwind.config.cjs",
     "format": "prettier --write \"src/**/*.{js,css}\" \"tests/**/*.js\"",
     "format:check": "prettier --check \"src/**/*.{js,css}\" \"tests/**/*.js\""
   },
@@ -23,7 +25,7 @@
   "keywords": [
     "lap-xuong",
     "vietnamese-food",
-    "artisan-sausage",
+    "vietnamese-sausage",
     "pwa",
     "ecommerce",
     "mekong-delta"
@@ -40,7 +42,9 @@
     "node": ">=20.0.0"
   },
   "devDependencies": {
+    "autoprefixer": "^10.4.24",
     "eslint": "^8.57.0",
-    "prettier": "^3.2.0"
+    "prettier": "^3.2.0",
+    "tailwindcss": "^3.4.19"
   }
 }

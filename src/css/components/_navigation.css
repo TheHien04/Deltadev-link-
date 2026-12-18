@@ -30,35 +30,6 @@
    LOGO
    ======================================== */
 
-.logo {
-    display: flex;
-    align-items: center;
-    gap: var(--space-3);
-    cursor: pointer;
-    transition: transform var(--transition-base);
-}
-
-.logo:hover {
-    transform: translateY(-2px);
-}
-
-.logo-icon svg {
-    filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.1));
-    transition: transform var(--transition-base);
-}
-
-.logo:hover .logo-icon svg {
-    transform: rotate(12deg) scale(1.05);
-}
-
-.logo-text {
-    font-size: var(--text-2xl);
-    font-family: var(--font-display);
-    font-weight: var(--font-bold);
-    color: var(--color-gray-800);
-    white-space: nowrap;
-}
-
 /* ========================================
    NAVIGATION LINKS
    ======================================== */
@@ -105,6 +76,25 @@
     width: 100%;
 }
 
+.nav-contact-button {
+    min-height: 42px;
+    align-items: center;
+    justify-content: center;
+    padding: 0 1rem;
+    border-radius: 999px;
+    background: #A82135;
+    color: #fff;
+    font-size: 0.86rem;
+    font-weight: 800;
+    transition: background 160ms ease, transform 160ms ease;
+}
+
+.nav-contact-button:hover {
+    background: #861A2A;
+    color: #fff;
+    transform: translateY(-1px);
+}
+
 /* ========================================
    LANGUAGE SWITCHER
    ======================================== */
@@ -144,8 +134,10 @@
     justify-content: space-between;
     width: 28px;
     height: 22px;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
     background: transparent;
-    border: none;
     cursor: pointer;
     z-index: 60;
 }
@@ -269,4 +261,253 @@
 
 .back-to-top:active {
     transform: translateY(-2px) scale(1.05);
+}
+
+/* Storefront header and service notice */
+.navbar {
+    position: sticky;
+    top: 0;
+    background: rgba(255, 253, 248, 0.94);
+    border-bottom: 1px solid rgba(31, 41, 55, 0.08);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+}
+
+.nav-wrapper {
+    height: 4.5rem;
+}
+
+.nav-link {
+    font-size: 0.94rem;
+    font-weight: 700;
+}
+
+.nav-icon-button {
+    position: relative;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    border: 1px solid #E5E7EB;
+    border-radius: 999px;
+    background: #fff;
+    color: #252B32;
+}
+
+.nav-icon-button:hover {
+    border-color: var(--color-primary-200);
+    background: #FFF7F4;
+    color: var(--color-primary);
+}
+
+.nav-icon-button:focus-visible,
+.lang-switch:focus-visible,
+.mobile-menu-toggle:focus-visible,
+.nav-link:focus-visible,
+.mobile-nav-link:focus-visible {
+    outline: 3px solid rgba(168, 33, 53, 0.32);
+    outline-offset: 3px;
+}
+
+.nav-badge {
+    position: absolute;
+    top: -3px;
+    right: -3px;
+    display: grid;
+    place-items: center;
+    min-width: 19px;
+    height: 19px;
+    padding: 0 4px;
+    border: 2px solid #FFFDF8;
+    border-radius: 999px;
+    background: var(--color-primary);
+    color: white;
+    font-size: 0.68rem;
+    font-weight: 800;
+    line-height: 1;
+}
+
+.service-notice {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 0.35rem 0.65rem;
+    padding: 0.6rem 1rem;
+    background: #F7EEE2;
+    color: #4B3A2C;
+    font-size: 0.84rem;
+    font-weight: 600;
+    text-align: center;
+}
+
+.service-notice a {
+    color: var(--color-primary-dark);
+    font-weight: 800;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+}
+
+.mobile-menu {
+    top: 4.5rem;
+}
+
+@media (max-width: 420px) {
+    .nav-wrapper {
+        height: 4.1rem;
+    }
+
+    .mobile-menu {
+        top: 4.1rem;
+    }
+
+    .nav-icon-button,
+    .lang-switch {
+        min-width: 40px;
+        height: 40px;
+        padding: 0 0.5rem;
+    }
+}
+
+/* Brand lockup: keep the name visible at every viewport width. */
+.nav-wrapper {
+    gap: 0.65rem;
+}
+
+.brand-lockup {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.58rem;
+    min-width: 0;
+    color: #25251f;
+    text-decoration: none;
+    flex: 0 0 auto;
+}
+
+.brand-lockup:hover {
+    color: #25251f;
+}
+
+.brand-lockup:focus-visible {
+    outline: 3px solid rgba(168, 33, 53, 0.32);
+    outline-offset: 5px;
+    border-radius: 0.75rem;
+}
+
+.brand-mark {
+    width: 48px;
+    height: 48px;
+    flex: 0 0 48px;
+    object-fit: contain;
+    filter: drop-shadow(0 5px 7px rgba(87, 52, 30, 0.14));
+    transition: transform 180ms ease;
+}
+
+.brand-lockup:hover .brand-mark {
+    transform: translateY(-2px) rotate(-3deg);
+}
+
+.brand-wordmark {
+    display: grid;
+    gap: 0.15rem;
+    line-height: 1;
+    white-space: nowrap;
+}
+
+.brand-name {
+    color: #26251f;
+    font-family: var(--font-display);
+    font-size: 1.12rem;
+    font-weight: 800;
+    letter-spacing: -0.045em;
+}
+
+.brand-name > span {
+    color: #A82135;
+}
+
+.brand-tagline {
+    color: #796E60;
+    font-family: var(--font-primary);
+    font-size: 0.53rem;
+    font-weight: 800;
+    letter-spacing: 0.09em;
+}
+
+.mobile-menu-toggle {
+    width: 44px;
+    height: 44px;
+    padding: 11px;
+    flex: 0 0 44px;
+}
+
+.mobile-menu-toggle span {
+    height: 2px;
+}
+
+.mobile-menu-toggle.active span:nth-child(1) {
+    transform: translateY(9px) rotate(45deg);
+}
+
+.mobile-menu-toggle.active span:nth-child(3) {
+    transform: translateY(-9px) rotate(-45deg);
+}
+
+.lang-switch {
+    min-height: 44px;
+}
+
+@media (max-width: 767px) {
+    .nav-wrapper {
+        height: 4.35rem;
+    }
+
+    .mobile-menu {
+        top: 4.35rem;
+    }
+
+    .brand-tagline {
+        display: none;
+    }
+
+    .brand-name {
+        font-size: 1.02rem;
+        letter-spacing: -0.04em;
+    }
+
+    .brand-mark {
+        width: 44px;
+        height: 44px;
+        flex-basis: 44px;
+    }
+
+    .nav-actions {
+        gap: 0.2rem;
+    }
+
+    .nav-icon-button,
+    .lang-switch {
+        min-width: 44px;
+        height: 44px;
+        padding-inline: 0.55rem;
+    }
+}
+
+@media (max-width: 360px) {
+    .brand-lockup {
+        gap: 0.35rem;
+    }
+
+    .brand-mark {
+        width: 40px;
+        height: 40px;
+        flex-basis: 40px;
+    }
+
+    .brand-name {
+        font-size: 0.94rem;
+    }
+
+    .nav-actions {
+        gap: 0;
+    }
 }
